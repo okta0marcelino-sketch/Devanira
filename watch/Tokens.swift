@@ -1,0 +1,31 @@
+import SwiftUI
+enum Light {
+  static let canvas = Color(red: 248/255.0, green: 245/255.0, blue: 237/255.0)
+  static let surface = Color(red: 255/255.0, green: 255/255.0, blue: 255/255.0)
+  static let text = Color(red: 16/255.0, green: 29/255.0, blue: 24/255.0)
+  static let muted = Color(red: 82/255.0, green: 99/255.0, blue: 89/255.0)
+  static let border = Color(red: 214/255.0, green: 221/255.0, blue: 213/255.0)
+  static let primary = Color(red: 16/255.0, green: 61/255.0, blue: 50/255.0)
+  static let onPrimary = Color(red: 255/255.0, green: 255/255.0, blue: 255/255.0)
+  static let maroon = Color(red: 120/255.0, green: 44/255.0, blue: 66/255.0)
+  static let gold = Color(red: 198/255.0, green: 167/255.0, blue: 109/255.0)
+  static let success = Color(red: 22/255.0, green: 115/255.0, blue: 67/255.0)
+  static let warning = Color(red: 146/255.0, green: 85/255.0, blue: 0/255.0)
+  static let error = Color(red: 180/255.0, green: 35/255.0, blue: 24/255.0)
+  static let focus = Color(red: 120/255.0, green: 44/255.0, blue: 66/255.0)
+}
+enum Dark {
+  static let canvas = Color(red: 16/255.0, green: 29/255.0, blue: 24/255.0)
+  static let surface = Color(red: 24/255.0, green: 43/255.0, blue: 35/255.0)
+  static let text = Color(red: 248/255.0, green: 245/255.0, blue: 237/255.0)
+  static let muted = Color(red: 187/255.0, green: 203/255.0, blue: 192/255.0)
+  static let border = Color(red: 60/255.0, green: 85/255.0, blue: 73/255.0)
+  static let primary = Color(red: 168/255.0, green: 191/255.0, blue: 168/255.0)
+  static let onPrimary = Color(red: 16/255.0, green: 29/255.0, blue: 24/255.0)
+  static let maroon = Color(red: 217/255.0, green: 160/255.0, blue: 175/255.0)
+  static let gold = Color(red: 198/255.0, green: 167/255.0, blue: 109/255.0)
+  static let success = Color(red: 153/255.0, green: 211/255.0, blue: 173/255.0)
+  static let warning = Color(red: 255/255.0, green: 209/255.0, blue: 142/255.0)
+  static let error = Color(red: 255/255.0, green: 182/255.0, blue: 173/255.0)
+  static let focus = Color(red: 168/255.0, green: 191/255.0, blue: 168/255.0)
+}

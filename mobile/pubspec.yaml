@@ -1,0 +1,20 @@
+name: devanira
+description: Devanira personal workspace
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: '>=3.13.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.13.0
+  flutter_secure_storage: ^10.0.0
+  share_plus: ^12.0.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fox.png
+    - assets/mark.png

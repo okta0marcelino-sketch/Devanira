@@ -35,6 +35,8 @@ export async function migrate() {
  CREATE TABLE IF NOT EXISTS records(
  owner text NOT NULL, collection text NOT NULL,id uuid DEFAULT gen_random_uuid(),version integer DEFAULT 1,
  data jsonb NOT NULL,created timestamptz DEFAULT now(),PRIMARY KEY(owner,collection,id));
+ CREATE TABLE IF NOT EXISTS profile_versions(
+ owner text NOT NULL, family uuid NOT NULL, latest integer NOT NULL, PRIMARY KEY(owner,family));
  CREATE TABLE IF NOT EXISTS audit(owner text NOT NULL, action text NOT NULL,subject uuid,created timestamptz DEFAULT now());
  CREATE TABLE IF NOT EXISTS ledger(
  owner text NOT NULL,task uuid NOT NULL,call uuid NOT NULL,month date NOT NULL,sku text NOT NULL,

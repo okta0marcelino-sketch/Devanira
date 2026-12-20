@@ -84,6 +84,7 @@ const config = {
   test: "Coat",
 };
 await call("agents", { ...config, tool: "shell" }, 400);
+await call("agents", { ...config, instructions: "a\u0001b" }, 400);
 const a = await call("agents", config, 201);
 assert.equal(a.data.active, false);
 const schedule = () => ({
@@ -95,6 +96,11 @@ await call("automations", schedule(), 400);
 await call("agents/" + a.id + "/activate", { version: 99 }, 409);
 await call("agents/" + a.id + "/activate", { version: a.version });
 const event = await call("automations", schedule(), 201);
+const collision = await call(
+  "tasks",
+  { requestId: event.id, prompt: "Checklist: unrelated" },
+  202,
+);
 const revision = await call(
   "agents/" + a.id + "/versions",
   { ...config, instructions: "Map, umbrella" },
@@ -107,6 +113,12 @@ await call("automations", { ...schedule(), agent: revision.id }, 400);
 await call("agents/" + revision.id + "/activate", { version: 1 }, 409);
 await call("agents/" + revision.id + "/activate", { version: 2 });
 await call("agents/" + revision.id, undefined, 200, "DELETE");
+const nextVersions = await Promise.all(
+  [1, 2].map(() => call("agents/" + a.id + "/versions", config, 201)),
+);
+assert.deepEqual(nextVersions.map((v) => v.version).sort(), [3, 4]);
+for (const v of nextVersions)
+  await call("agents/" + v.id, undefined, 200, "DELETE");
 let run;
 for (let i = 0; i < 40 && !run; i++) {
   await sleep(1000);
@@ -115,6 +127,7 @@ for (let i = 0; i < 40 && !run; i++) {
   ).data.run;
 }
 assert.ok(run);
+assert.notEqual(run, collision.id);
 assert.equal((await call("tasks/" + run)).prompt, config.instructions);
 await call("automations/" + event.id, undefined, 200, "DELETE");
 await call("agents/" + a.id, undefined, 200, "DELETE");

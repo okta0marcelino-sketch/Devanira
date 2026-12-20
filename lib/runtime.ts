@@ -1,6 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { migrate, type Tx } from "./db";
 import { classify, render, Unsupported } from "./skills";
-import { event, enqueue } from "./tasks";
+import { event, enqueue, Problem } from "./tasks";
 import type { Task } from "./contracts";
 const bounded = (name: string, fallback: number, min: number) => {
   const v = Number(process.env[name]);
@@ -9,20 +10,29 @@ const bounded = (name: string, fallback: number, min: number) => {
 export const retries = bounded("TASK_RETRIES", 2, 0);
 export const steps = bounded("TASK_STEPS", 8, 1);
 async function schedules(q: Tx) {
-  const rows =
-    await q`select s.id, s.owner, a.data as profile
+  const rows = await q`select s.id, s.owner, a.data as profile
       from records s join records a on a.owner=s.owner and a.id::text=s.data->>'agent'
-      where s.collection='automations' and not s.data?'run'
+      where s.collection='automations' and not s.data?'run' and not s.data?'error'
         and a.collection='agents' and a.data->>'active'='true'
         and coalesce(s.data->>'approvedVersion',a.version::text)=a.version::text
         and (s.data->>'when')::timestamptz<=now()
       order by s.created limit 1 for update of a,s skip locked`;
   for (const row of rows) {
-    const id = await enqueue(q, row.owner, {
-      requestId: row.id,
-      prompt: row.profile.instructions,
-      kind: row.profile.tool,
-    });
+    // The schedule row lock and atomic run marker guarantee one dispatch.
+    // A client submitting the public schedule ID must not reserve our request ID.
+    let id: string;
+    try {
+      id = await enqueue(q, row.owner, {
+        requestId: randomUUID(),
+        prompt: row.profile.instructions,
+        kind: row.profile.tool,
+      });
+    } catch (error) {
+      if (!(error instanceof Problem)) throw error;
+      await q`update records set data=data||'{"error":"invalid_input"}'::jsonb where owner=${row.owner} and collection='automations' and id=${row.id}`;
+      await q`insert into audit(owner,subject,action) values(${row.owner},${row.id},'schedule_input_rejected')`;
+      continue;
+    }
     await q`update records set data=data||jsonb_build_object('run',${id}::text) where owner=${row.owner} and collection='automations' and id=${row.id}`;
   }
 }

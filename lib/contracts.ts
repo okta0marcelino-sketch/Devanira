@@ -79,6 +79,7 @@ export type Entry = {
     project?: string | null;
     active?: boolean;
     agent?: string;
+    error?: string;
     when?: string;
     zone?: string;
     run?: string;

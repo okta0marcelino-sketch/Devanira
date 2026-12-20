@@ -11,6 +11,12 @@ export async function saveProfile(
 ) {
   const config = agent.parse(body);
   if (previous) id.parse(previous);
+  if (
+    [config.instructions, config.test].some((s) =>
+      /[\x00-\x08\x0b\x0c\x0e-\x1f\uFFFD]/.test(s),
+    )
+  )
+    throw new Problem("Use UTF-8 plain text");
   // Exercise the test case and the exact content intended for scheduled execution.
   // The schema admits only single, local, non-network tools without memory.
   let example: string[];
@@ -40,10 +46,13 @@ export async function saveProfile(
         await q`select version,coalesce(data->>'family', id::text) as family from records where collection='agents' and owner=${owner} and id=${previous} for update`;
       if (!parent) throw new Problem("Agent not found", 404);
       family = parent.family;
-      await q`select pg_advisory_xact_lock(hashtextextended(${family},2))`;
-      const [last] =
-        await q`select max(version) as current from records where owner=${owner} and collection='agents' and coalesce(data->>'family', id::text)=${family}`;
-      version = Number(last.current) + 1;
+      // Preserve a high-water mark even if the newest profile is revoked.
+      const [counter] =
+        await q`insert into profile_versions(owner,family,latest)
+          select ${owner},${family}::uuid,max(version)+1 from records
+          where owner=${owner} and collection='agents' and coalesce(data->>'family',id::text)=${family}
+          on conflict(owner,family) do update set latest=profile_versions.latest+1 returning latest`;
+      version = Number(counter.latest);
     }
     const profile = {
       ...config,

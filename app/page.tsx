@@ -873,6 +873,7 @@ export default function Workspace() {
                 <span>
                   {data.agents.find((a) => a.id === e.data.agent)?.data.name}
                   <small>{date(e.data.when!)}</small>
+                  {e.data.error && <strong role="alert">{t("failed")}</strong>}
                 </span>
                 {e.data.run ? (
                   <button onClick={() => go("tasks/" + e.data.run)}>

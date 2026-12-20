@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:share_plus/share_plus.dart';
+
 import 'client.dart';
 import 'routes.dart';
 import 'tokens.dart';
@@ -11,7 +14,18 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     final data = await storage.readAll();
-    runApp(Devanira(initial: data));
+    // Load the origin and bearer token together. A partial write cannot pair a
+    // previous credential with a different workspace.
+    final pair = jsonDecode(data['connection'] ?? '{}') as Map;
+    runApp(
+      Devanira(
+        initial: {
+          ...data,
+          'origin': pair['origin'] ?? '',
+          'token': pair['token'] ?? '',
+        },
+      ),
+    );
   } catch (_) {
     runApp(
       const MaterialApp(
@@ -76,7 +90,9 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
           ? 'id'
           : 'en');
   late String pending = widget.initial['pending'] ?? '';
-  String mode = 'auto', message = '';
+  late String mode = widget.initial['mode'] ?? 'auto';
+  late bool connected = widget.initial['token']?.isNotEmpty == true;
+  String message = '';
   List rows = [];
   Map? selected;
   int index = 0;
@@ -97,14 +113,13 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
     });
     if (widget.initial['token']?.isNotEmpty == true) unawaited(refresh());
     poll = Timer.periodic(const Duration(seconds: 6), (_) {
-      if (index == 1 && !busy && mounted && keyField.text.isNotEmpty)
-        unawaited(refresh());
+      if (index == 1 && !busy && mounted && connected) unawaited(refresh());
     });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && !busy && keyField.text.isNotEmpty)
+    if (state == AppLifecycleState.resumed && !busy && connected)
       unawaited(refresh());
   }
 
@@ -132,9 +147,26 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
         });
   }
 
-  Future<void> protect(Future<void> Function() fn) async {
+  void invalidateConnection({bool clearKey = false}) {
+    if (clearKey) keyField.clear();
+    if (!connected) return;
+    setState(() {
+      connected = false;
+      rows = [];
+      selected = null;
+      pending = '';
+    });
+    persist('pending', '');
+    persist('connection', '{}');
+  }
+
+  Future<void> protect(
+    Future<void> Function() fn, {
+    bool connecting = false,
+  }) async {
     if (busy) return;
-    if (!WorkspaceClient.allowed(origin.text.trim()) ||
+    if ((!connecting && !connected) ||
+        !WorkspaceClient.allowed(origin.text.trim()) ||
         keyField.text.trim().isEmpty) {
       setState(() {
         index = 2;
@@ -230,6 +262,8 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
                   : (v) => setState(() {
                       mode = v!;
                       pending = '';
+                      persist('pending', '');
+                      persist('mode', mode);
                     }),
               items: [
                 'auto',
@@ -382,6 +416,7 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
       TextField(
         enabled: !busy,
         controller: origin,
+        onChanged: (_) => invalidateConnection(clearKey: true),
         autocorrect: false,
         keyboardType: TextInputType.url,
         decoration: InputDecoration(
@@ -393,6 +428,7 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
       TextField(
         enabled: !busy,
         controller: keyField,
+        onChanged: (_) => invalidateConnection(),
         autocorrect: false,
         enableSuggestions: false,
         obscureText: true,
@@ -407,14 +443,20 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
             : () => protect(() async {
                 final list = await client.tasks();
                 if (!mounted) return;
-                persist('origin', origin.text.trim());
-                persist('token', keyField.text.trim());
+                persist(
+                  'connection',
+                  jsonEncode({
+                    'origin': origin.text.trim(),
+                    'token': keyField.text.trim(),
+                  }),
+                );
+                connected = true;
                 setState(() {
                   rows = list;
                   selected = null;
                   index = 1;
                 });
-              }),
+              }, connecting: true),
         child: Text(t('Connect', 'Hubungkan')),
       ),
       const SizedBox(height: 24),
@@ -441,16 +483,7 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
         },
       ),
       TextButton(
-        onPressed: busy
-            ? null
-            : () {
-                keyField.clear();
-                persist('token', '');
-                setState(() {
-                  rows = [];
-                  selected = null;
-                });
-              },
+        onPressed: busy ? null : () => invalidateConnection(clearKey: true),
         child: Text(t('Disconnect', 'Putuskan koneksi')),
       ),
     ],
@@ -469,10 +502,10 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
       builder: (context) {
         final width = MediaQuery.sizeOf(context).width;
         final fs = MediaQuery.displayFeaturesOf(context);
-        final dual =
-            width >= 760 &&
-            index != 2 &&
-            !fs.any((f) => f.bounds.width > f.bounds.height);
+        final height = MediaQuery.sizeOf(context).height;
+        final book = fs.any((f) => f.bounds.height >= height - 1);
+        final tabletop = fs.any((f) => f.bounds.width >= width - 1);
+        final dual = width >= 760 && index != 2 && !tabletop;
         final labels = [
           t('Home', 'Beranda'),
           t('Tasks', 'Tugas'),
@@ -489,7 +522,7 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
               : Offset(width, 0),
           child: SafeArea(child: child),
         );
-        return Scaffold(
+        final primaryPane = Scaffold(
           appBar: AppBar(
             title: const Text('Devanira'),
             actions: [
@@ -509,34 +542,20 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
                   child: Semantics(liveRegion: true, child: Text(message)),
                 ),
               Expanded(
-                child: dual
-                    ? Stack(
-                        fit: StackFit.expand,
+                child: dual && !book
+                    ? Row(
                         children: [
-                          if (fs.any(
-                            (f) =>
-                                f.bounds.height > f.bounds.width &&
-                                f.bounds.height > 300,
-                          )) ...[
-                            pane(home(context), Alignment.centerLeft),
-                            pane(taskPane(), Alignment.centerRight),
-                          ] else
-                            Row(
-                              children: [
-                                Expanded(child: SafeArea(child: home(context))),
-                                const VerticalDivider(),
-                                Expanded(child: SafeArea(child: taskPane())),
-                              ],
-                            ),
+                          Expanded(child: SafeArea(child: home(context))),
+                          const VerticalDivider(),
+                          Expanded(child: SafeArea(child: taskPane())),
                         ],
                       )
-                    : pane(
-                        index == 0
+                    : SafeArea(
+                        child: index == 0 || dual
                             ? home(context)
                             : index == 1
                             ? taskPane()
                             : settings(),
-                        Alignment.centerLeft,
                       ),
               ),
             ],
@@ -553,6 +572,22 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
                   NavigationDestination(icon: Icon(icons[i]), label: labels[i]),
             ),
           ),
+        );
+        // Keep the toolbar and bottom destinations off the hinge as well.
+        if (!book && !tabletop) return primaryPane;
+        if (!book || !dual) return pane(primaryPane, Alignment.centerLeft);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            pane(primaryPane, Alignment.centerLeft),
+            pane(
+              Scaffold(
+                appBar: AppBar(title: Text(labels[1])),
+                body: taskPane(),
+              ),
+              Alignment.centerRight,
+            ),
+          ],
         );
       },
     ),

@@ -67,6 +67,13 @@ public final class Workspace extends Activity {
   Button refresh=button(t("Refresh tasks","Muat ulang tugas"),v->perform((server,key)->showList(new JSONArray(fetch(server,key,"tasks",null)))));controls.add(refresh);body.addView(refresh);
   message=text("",15);message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);body.addView(message);
   records=new LinearLayout(this);records.setOrientation(LinearLayout.VERTICAL);body.addView(records);
+  host.addTextChangedListener(new android.text.TextWatcher(){
+   public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+   public void onTextChanged(CharSequence s,int start,int before,int count){}
+   public void afterTextChanged(android.text.Editable text){
+    token.setText("");records.removeAllViews();message.setText("");artifact=null;
+   }
+  });
   body.addView(button(t("Local checklist export","Ekspor daftar lokal"),v->startActivity(new Intent(this,Capture.class).setAction(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT,draft.getText().toString()))));
  }
  private interface Job{void run(String server,String key)throws Exception;}

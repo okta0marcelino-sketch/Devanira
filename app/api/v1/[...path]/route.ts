@@ -1,127 +1,269 @@
-import {NextRequest,NextResponse} from 'next/server'
-import {z} from 'zod'
-import {authenticate,login,origin} from '../../../../lib/auth'
-import {migrate} from '../../../../lib/db'
-import {id,collections} from '../../../../lib/contracts'
-import {create,Problem,snapshot,transition} from '../../../../lib/tasks'
-import {usage} from '../../../../lib/budget'
-import {render} from '../../../../lib/skills'
-export const dynamic='force-dynamic'
-const json=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'private,no-store'}})
-async function body(req:NextRequest){
- const reader=req.body?.getReader()
- if(!reader)throw new Problem('Missing input')
- const chunks=[]
- let size=0
- while(true){
- const {done,value}=await reader.read()
- if(done)break
- if((size+=value.length)>160000){await reader.cancel();throw new Problem('File too large',413)}
- chunks.push(value)
- }
- return JSON.parse(Buffer.concat(chunks).toString())
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { authenticate, login, origin } from "../../../../lib/auth";
+import { migrate } from "../../../../lib/db";
+import { id, collections } from "../../../../lib/contracts";
+import { create, Problem, snapshot, transition } from "../../../../lib/tasks";
+import { usage } from "../../../../lib/budget";
+import { render } from "../../../../lib/skills";
+export const dynamic = "force-dynamic";
+const json = (data: unknown, status = 200) =>
+  NextResponse.json(data, {
+    status,
+    headers: { "Cache-Control": "private,no-store" },
+  });
+async function body(req: NextRequest) {
+  const reader = req.body?.getReader();
+  if (!reader) throw new Problem("Missing input");
+  const chunks = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if ((size += value.length) > 160000) {
+      await reader.cancel();
+      throw new Problem("File too large", 413);
+    }
+    chunks.push(value);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString());
 }
-async function route(req:NextRequest,ctx:{params:Promise<{path:string[]}>}){
- try{
- const local=origin(req)
- const {path}=await ctx.params
- const [resource,key,action]=path
- const post=req.method==='POST',get=req.method==='GET'
- if(post&&resource==='session'){
- const {token}=z.object({token:z.string().max(512)}).parse(await body(req))
- const res=json({ok:true})
- res.cookies.set('__Host-devanira',login(token),{httpOnly:true,secure:true,sameSite:'strict',path:'/',maxAge:86400})
- return res
- }
- const owner=authenticate(req,local)
- if(resource==='session'&&req.method==='DELETE'){
- const res=json({ok:true});res.cookies.set('__Host-devanira','',{secure:true,httpOnly:true,maxAge:0,path:'/'});return res
- }
- const sql=await migrate()
- if(get&&!key){
- if(resource==='workspace')return json({...await snapshot(owner),local})
- if(resource==='budget'||resource==='usage')return json(await usage(owner))
- if(resource==='models')return json([])
- if(['tasks','artifacts','agents','automations','projects','memory'].includes(resource))return json(Reflect.get(await snapshot(owner),resource==='artifacts'?'files':resource))
- }
- if(key)id.parse(key)
- if(resource==='tasks'){
- if(post&&!key)return json({id:await create(owner,await body(req))},202)
- if(key&&post&&action){await transition(owner,key,action);return json({ok:true})}
- if(key&&get){
- const [task]=await sql`select id,prompt,kind,project,attachment,state,detail,mode,created from tasks where owner=${owner} and id=${key}`
- if(!task)throw new Problem('Not found',404)
- if(action==='events'){
- let seq=z.coerce.number().int().nonnegative().parse(req.headers.get('last-event-id')||0)
- const encoder=new TextEncoder()
- let stopped=false
- const stream=new ReadableStream({cancel(){stopped=true},async start(controller){
- try{
- for(let i=0;i<45&&!req.signal.aborted&&!stopped;i++){
- const rows=await sql`select seq,state,detail,created from events where owner=${owner} and task=${key} and seq>${seq} order by seq`
- for(const row of rows){
- seq=Number(row.seq)
- controller.enqueue(encoder.encode('id: '+seq+'\ndata: '+JSON.stringify(row)+'\n\n'))
- if(['completed','cancelled','failed','paused','blocked'].includes(row.state))return
- }
- if(i%10===0)controller.enqueue(encoder.encode(': keep-alive\n\n'))
- await new Promise(r=>setTimeout(r,750))
- }
- }finally{if(!stopped)controller.close()}
- }})
- return new Response(stream,{headers:{'Content-Type':'text/event-stream','Cache-Control':'no-store','X-Accel-Buffering':'no'}})
- }
- return json({...task,events:await sql`select seq,state,detail,created from events where owner=${owner} and task=${key} order by seq`,files:await sql`select id,task,name,mime,created from files where owner=${owner} and task=${key}`})
- }
- }
- if(get&&resource==='artifacts'&&key){
- const [f]=await sql`select body,mime,name from files where owner=${owner} and id=${key}`
- if(!f)throw new Problem('Not found',404)
- const inline=['video/mp4','image/png','text/markdown','text/plain'].includes(f.mime)&&req.nextUrl.searchParams.has('preview')
- return new Response(new Uint8Array(f.body),{headers:{'Content-Type':f.mime,'Cache-Control':'private,no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"sandbox; default-src 'none'",'Content-Disposition':(inline?'inline':'attachment')+'; filename="'+f.name+'"'}})
- }
- if(Object.hasOwn(collections,resource)){
- if(post&&!key){
- const input=collections[resource as keyof typeof collections].parse(await body(req))
- if('project'in input&&input.project&&!(await sql`select 1 from records where owner=${owner} and collection='projects' and id=${input.project}`).length)throw new Problem('Unknown project')
- if(resource==='agents'){
- const config=collections.agents.parse(input)
- const test=await render(config.tool,config.test,null,[])
- if(!test[0]?.body.length)throw new Problem('Dry run failed')
- Object.assign(input,{active:false,example:test.map(f=>f.name)})
- }
- if('agent'in input){
- if(Date.parse(input.when)<=Date.now()||!(await sql`select id from records where collection='agents' and owner=${owner} and id=${input.agent} and data->>'active'='true'`).length)throw new Problem('Choose an active agent and future time')
- new Intl.DateTimeFormat('en',{timeZone:input.zone})
- }
- const [row]=await sql`insert into records(owner,collection,data) values(${owner},${resource},${sql.json(input)}) returning id,data,version`
- return json(row,201)
- }
- if(post&&resource==='agents'&&action==='activate'){
- const {version}=z.object({version:z.number().int()}).parse(await body(req))
- await sql.begin(async q=>{
- const rows=await q`update records set data=data||'{"active":true}'::jsonb where owner=${owner} and collection='agents' and id=${key} and version=${version} and data?'example' returning id`
- if(!rows.length)throw new Problem('Dry run required',409)
- await q`insert into audit(owner,action,subject) values(${owner},'activate',${key})`
- })
- return json({ok:true})
- }
- if(key&&req.method==='DELETE'){
- await sql.begin(async q=>{
- if(resource==='agents')await q`delete from records where owner=${owner} and collection='automations' and data->>'agent'=${key} and not data?'run'`
- if(resource==='projects'&&(await q`select id from tasks where owner=${owner} and project=${key}`).length)throw new Problem('Project has tasks',409)
- const rows=await q`delete from records where owner=${owner} and collection=${resource} and id=${key} returning id`
- if(!rows.length)throw new Problem('Not found',404)
- await q`insert into audit(owner,action,subject) values(${owner},${'delete '+resource},${key})`
- })
- return json({ok:true})
- }
- }
- throw new Problem('Not found',404)
- }catch(e){
- if(e instanceof Problem)return json({error:e.message},e.status)
- if(e instanceof z.ZodError||e instanceof SyntaxError||e instanceof RangeError)return json({error:'Invalid input'},400)
- return json({error:'Service unavailable'},503)
- }
+async function route(
+  req: NextRequest,
+  ctx: { params: Promise<{ path: string[] }> },
+) {
+  try {
+    const local = origin(req);
+    const { path } = await ctx.params;
+    const [resource, key, action] = path;
+    const post = req.method === "POST",
+      get = req.method === "GET";
+    if (post && resource === "session") {
+      const { token } = z
+        .object({ token: z.string().max(512) })
+        .parse(await body(req));
+      const res = json({ ok: true });
+      res.cookies.set("__Host-devanira", login(token), {
+        httpOnly: true,
+        secure: true,
+        sameSite: "strict",
+        path: "/",
+        maxAge: 86400,
+      });
+      return res;
+    }
+    const owner = authenticate(req, local);
+    if (resource === "session" && req.method === "DELETE") {
+      const res = json({ ok: true });
+      res.cookies.set("__Host-devanira", "", {
+        secure: true,
+        httpOnly: true,
+        maxAge: 0,
+        path: "/",
+      });
+      return res;
+    }
+    const sql = await migrate();
+    if (get && !key) {
+      if (resource === "workspace")
+        return json({ ...(await snapshot(owner)), local });
+      if (resource === "budget" || resource === "usage")
+        return json(await usage(owner));
+      if (resource === "models") return json([]);
+      if (
+        [
+          "tasks",
+          "artifacts",
+          "agents",
+          "automations",
+          "projects",
+          "memory",
+        ].includes(resource)
+      )
+        return json(
+          Reflect.get(
+            await snapshot(owner),
+            resource === "artifacts" ? "files" : resource,
+          ),
+        );
+    }
+    if (key) id.parse(key);
+    if (resource === "tasks") {
+      if (post && !key)
+        return json({ id: await create(owner, await body(req)) }, 202);
+      if (key && post && action) {
+        await transition(owner, key, action);
+        return json({ ok: true });
+      }
+      if (key && get) {
+        const [task] =
+          await sql`select id,prompt,kind,project,attachment,state,detail,mode,created from tasks where owner=${owner} and id=${key}`;
+        if (!task) throw new Problem("Not found", 404);
+        if (action === "events") {
+          let seq = z.coerce
+            .number()
+            .int()
+            .nonnegative()
+            .parse(req.headers.get("last-event-id") || 0);
+          const encoder = new TextEncoder();
+          let stopped = false;
+          const stream = new ReadableStream({
+            cancel() {
+              stopped = true;
+            },
+            async start(controller) {
+              try {
+                for (
+                  let i = 0;
+                  i < 45 && !req.signal.aborted && !stopped;
+                  i++
+                ) {
+                  const rows =
+                    await sql`select seq,state,detail,created from events where owner=${owner} and task=${key} and seq>${seq} order by seq`;
+                  for (const row of rows) {
+                    seq = Number(row.seq);
+                    controller.enqueue(
+                      encoder.encode(
+                        "id: " +
+                          seq +
+                          "\ndata: " +
+                          JSON.stringify(row) +
+                          "\n\n",
+                      ),
+                    );
+                    if (
+                      [
+                        "completed",
+                        "cancelled",
+                        "failed",
+                        "paused",
+                        "blocked",
+                      ].includes(row.state)
+                    )
+                      return;
+                  }
+                  if (i % 10 === 0)
+                    controller.enqueue(encoder.encode(": keep-alive\n\n"));
+                  await new Promise((r) => setTimeout(r, 750));
+                }
+              } finally {
+                if (!stopped) controller.close();
+              }
+            },
+          });
+          return new Response(stream, {
+            headers: {
+              "Content-Type": "text/event-stream",
+              "Cache-Control": "no-store",
+              "X-Accel-Buffering": "no",
+            },
+          });
+        }
+        return json({
+          ...task,
+          events:
+            await sql`select seq,state,detail,created from events where owner=${owner} and task=${key} order by seq`,
+          files:
+            await sql`select id,task,name,mime,created from files where owner=${owner} and task=${key}`,
+        });
+      }
+    }
+    if (get && resource === "artifacts" && key) {
+      const [f] =
+        await sql`select body,mime,name from files where owner=${owner} and id=${key}`;
+      if (!f) throw new Problem("Not found", 404);
+      const inline =
+        ["video/mp4", "image/png", "text/markdown", "text/plain"].includes(
+          f.mime,
+        ) && req.nextUrl.searchParams.has("preview");
+      return new Response(new Uint8Array(f.body), {
+        headers: {
+          "Content-Type": f.mime,
+          "Cache-Control": "private,no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "sandbox; default-src 'none'",
+          "Content-Disposition":
+            (inline ? "inline" : "attachment") + '; filename="' + f.name + '"',
+        },
+      });
+    }
+    if (Object.hasOwn(collections, resource)) {
+      if (post && !key) {
+        const input = collections[resource as keyof typeof collections].parse(
+          await body(req),
+        );
+        if (
+          "project" in input &&
+          input.project &&
+          !(
+            await sql`select 1 from records where owner=${owner} and collection='projects' and id=${input.project}`
+          ).length
+        )
+          throw new Problem("Unknown project");
+        if (resource === "agents") {
+          const config = collections.agents.parse(input);
+          const test = await render(config.tool, config.test, null, []);
+          if (!test[0]?.body.length) throw new Problem("Dry run failed");
+          Object.assign(input, {
+            active: false,
+            example: test.map((f) => f.name),
+          });
+        }
+        if ("agent" in input) {
+          if (
+            Date.parse(input.when) <= Date.now() ||
+            !(
+              await sql`select id from records where collection='agents' and owner=${owner} and id=${input.agent} and data->>'active'='true'`
+            ).length
+          )
+            throw new Problem("Choose an active agent and future time");
+          new Intl.DateTimeFormat("en", { timeZone: input.zone });
+        }
+        const [row] =
+          await sql`insert into records(owner,collection,data) values(${owner},${resource},${sql.json(input)}) returning id,data,version`;
+        return json(row, 201);
+      }
+      if (post && resource === "agents" && action === "activate") {
+        const { version } = z
+          .object({ version: z.number().int() })
+          .parse(await body(req));
+        await sql.begin(async (q) => {
+          const rows =
+            await q`update records set data=data||'{"active":true}'::jsonb where owner=${owner} and collection='agents' and id=${key} and version=${version} and data?'example' returning id`;
+          if (!rows.length) throw new Problem("Dry run required", 409);
+          await q`insert into audit(owner,action,subject) values(${owner},'activate',${key})`;
+        });
+        return json({ ok: true });
+      }
+      if (key && req.method === "DELETE") {
+        await sql.begin(async (q) => {
+          if (resource === "agents")
+            await q`delete from records where owner=${owner} and collection='automations' and data->>'agent'=${key} and not data?'run'`;
+          if (
+            resource === "projects" &&
+            (
+              await q`select id from tasks where owner=${owner} and project=${key}`
+            ).length
+          )
+            throw new Problem("Project has tasks", 409);
+          const rows =
+            await q`delete from records where owner=${owner} and collection=${resource} and id=${key} returning id`;
+          if (!rows.length) throw new Problem("Not found", 404);
+          await q`insert into audit(owner,action,subject) values(${owner},${"delete " + resource},${key})`;
+        });
+        return json({ ok: true });
+      }
+    }
+    throw new Problem("Not found", 404);
+  } catch (e) {
+    if (e instanceof Problem) return json({ error: e.message }, e.status);
+    if (
+      e instanceof z.ZodError ||
+      e instanceof SyntaxError ||
+      e instanceof RangeError
+    )
+      return json({ error: "Invalid input" }, 400);
+    return json({ error: "Service unavailable" }, 503);
+  }
 }
-export {route as GET,route as POST,route as DELETE}
+export { route as GET, route as POST, route as DELETE };

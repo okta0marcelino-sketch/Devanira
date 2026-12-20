@@ -1,15 +1,24 @@
-import postgres from "postgres"
-const globals = globalThis as typeof globalThis & { devanira?: ReturnType<typeof postgres>, migration?: Promise<void> }
-export function database(){
- if (!process.env.DATABASE_URL && !process.env.PGHOST) throw Error("PostgreSQL is not configured")
- return globals.devanira ??= postgres(process.env.DATABASE_URL ?? "", {max:5,connect_timeout:4,onnotice:()=>{}})
+import postgres from "postgres";
+const globals = globalThis as typeof globalThis & {
+  devanira?: ReturnType<typeof postgres>;
+  migration?: Promise<void>;
+};
+export function database() {
+  if (!process.env.DATABASE_URL && !process.env.PGHOST)
+    throw Error("PostgreSQL is not configured");
+  return (globals.devanira ??= postgres(process.env.DATABASE_URL ?? "", {
+    max: 5,
+    connect_timeout: 4,
+    onnotice: () => {},
+  }));
 }
-export type Tx = postgres.TransactionSql
+export type Tx = postgres.TransactionSql;
 export async function migrate() {
- const sql=database()
- await (globals.migration ??= sql.begin(async q=>{
- await q`select pg_advisory_xact_lock(410273)`
- await q.unsafe(`
+  const sql = database();
+  await (globals.migration ??= sql
+    .begin(async (q) => {
+      await q`select pg_advisory_xact_lock(410273)`;
+      await q.unsafe(`
  CREATE TABLE IF NOT EXISTS tasks(
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner text NOT NULL, request_id uuid NOT NULL,
  prompt text NOT NULL, kind text NOT NULL, mode text NOT NULL, project text, attachment text,
@@ -32,7 +41,11 @@ export async function migrate() {
  reserved bigint NOT NULL CHECK(reserved>0),actual bigint CHECK(actual>=0 AND actual<=reserved),
  created timestamptz DEFAULT now(),PRIMARY KEY(owner,call),FOREIGN KEY(owner,task) REFERENCES tasks(owner,id));
  CREATE INDEX IF NOT EXISTS monthly ON ledger(owner,month);
- `)
- }).catch(error=>{globals.migration=undefined;throw error}))
- return sql
+ `);
+    })
+    .catch((error) => {
+      globals.migration = undefined;
+      throw error;
+    }));
+  return sql;
 }

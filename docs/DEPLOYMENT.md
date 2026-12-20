@@ -27,6 +27,9 @@ export BASE_URL=http://127.0.0.1:3111
 export CHROMIUM=/usr/bin/chromium
 npm run e2e
 npm run test:http
+node --import tsx tests/access.ts
+(cd reports && sha256sum -c ../tests/visual/home.sha256)
+python3 tests/apple.py
 ```
 
 On a remote installation remove DEVANIRA_LOCAL, define APP_ORIGIN as the exact HTTPS origin, provision OWNER_KEY from at least 32 random bytes in a secret store and protect the reverse proxy against spoofed Host and forwarded headers. Bind Next to loopback behind TLS. Disable proxy buffering for SSE, allow a 90 second stream idle timeout and enforce login rate limits. Enforce request body limits at both layers. Do not expose dev mode. Keep remote access private until session and permission reviews are complete.
@@ -51,7 +54,7 @@ Compare to source totals at the backup checkpoint. Verify checksums of sampled f
 
 ## Mobile
 
-Install Flutter 3.50.3, JDK 21, Android platform and build tools 36, and NDK 28.2.13676358 if required by the Gradle plugin. The checked-in Android project prevents silent SDK downloads. From mobile/ run flutter pub get, flutter analyze, flutter test and flutter build apk --debug. Use adb install on an authorized device. The application needs a trusted HTTPS private workspace and owner key. Clear keys before sharing a device. Android Capture can be built independently from the root with ANDROID_HOME set and bash scripts/build-capture.sh. The temporary debug key is generated per build. This app is offline only and has a different application ID.
+Install Flutter 3.50.3, JDK 21, Android platform and build tools 36, and NDK 28.2.13676358 if required by the Gradle plugin. Install all SDK packages first. The project requests disabled automatic SDK downloads. Some Gradle plugins can still invoke sdkmanager. From mobile/ run flutter pub get, flutter analyze, flutter test and flutter build apk --debug. Use adb install on an authorized device. The application needs a trusted HTTPS private workspace and owner key. Clear keys before sharing a device. Android Capture can be built independently from the root with ANDROID_HOME set and bash scripts/build-capture.sh. The temporary debug key is generated per build. This app is offline only and has a different application ID. Run bash scripts/build-capture.sh connected for the separate Lite build with HTTPS workspace access.
 
 Use a compatible macOS runner with Xcode, iOS SDK, simulator and CocoaPods as required by plugins. Check flutter doctor -v and xcodebuild -version. Run flutter build ios --debug --simulator and install the resulting Runner.app on a booted simulator. The manual mobile workflow builds a simulator bundle and a debug Android artifact. Verify its toolchain and billing before running it. It has no publishing step. For a device IPA choose an authorized team, verify the bundle ID, Keychain entitlements and provisioning profile, sign in Xcode and use flutter build ipa on macOS only after approval. Set up a separate watchOS companion target with the SwiftUI files and its own assets and entitlements. Implement and validate the phone bridge before enabling handoff. Never embed an owner key in a distributed build.
 

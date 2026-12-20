@@ -11,3 +11,17 @@ The Next.js app and worker require Node.js 24, npm and PostgreSQL. Video require
 - [Host and repository audit](docs/AUDIT.md)
 
 The mobile directory contains the Flutter client. The watch directory contains SwiftUI companion source. Android Capture is a separate offline, SDK-only checklist app built with scripts/build-capture.sh.
+
+Android Lite adds private HTTPS task access to the offline checklist utility. See the [mobile setup instructions](docs/DEPLOYMENT.md#mobile). The Flutter client needs a private deployment for task execution.
+
+## Restoring the Git handoff
+
+The Git bundle contains the feature branch and its commit history. From a directory containing Devanira.bundle, use the commands below. The last command requires write access to the specified repository. Check the remote before pushing. Preserve other branches and avoid force pushes.
+
+```sh
+git clone --branch feature/devanira Devanira.bundle devanira
+cd devanira
+git remote set-url origin https://github.com/pololo11/devanira.git
+git remote -v
+git push -u origin feature/devanira
+```

@@ -5,7 +5,7 @@ The supplied Devanira_PRD_UIUX_Engineering_v1.1.pdf is the contract. Page 5 supe
 | Phase | Required outcome | Visible slice and open work |
 |---|---|---|
 | P0 | Durable private tasks, $5 ceiling, safe agent, web, artifacts | Owner API, task queue, SSE, project and memory controls, local exports and reservation tests. Paid work remains gated. Reconcile with existing auth, inspect Hermes, enforce per-call proxy, validate real sandbox and staging restore. |
-| P1 | Mobile and creative workspace | Flutter task capture, adaptive views, downloads, fixed local tool profiles, one-time scheduling and deterministic studio. Complete permission/version management, share-in, camera, notification delivery, full localization and physical testing. |
+| P1 | Mobile and creative workspace | Flutter task capture, adaptive views, downloads, versioned, dry-run local tool profiles, one-time scheduling and deterministic studio. Complete custom permission policies, share-in, camera, notification delivery, full localization and physical testing. |
 | P2 | Desktop and watch | Shared Flutter runners and SwiftUI source. Complete paired bridge, desktop packaging, handoff, device QA and distribution. |
 | P3 | Responsible public beta | No public access. Require isolated prepaid or BYOK accounts, billing, privacy and support, regional localization QA, security review, consented analytics and evidence-based marketing. |
 

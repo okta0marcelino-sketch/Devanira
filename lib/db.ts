@@ -40,6 +40,8 @@ export async function migrate() {
  owner text NOT NULL,task uuid NOT NULL,call uuid NOT NULL,month date NOT NULL,sku text NOT NULL,
  reserved bigint NOT NULL CHECK(reserved>0),actual bigint CHECK(actual>=0 AND actual<=reserved),
  created timestamptz DEFAULT now(),PRIMARY KEY(owner,call),FOREIGN KEY(owner,task) REFERENCES tasks(owner,id));
+ ALTER TABLE ledger ADD COLUMN IF NOT EXISTS settled_month date;
+ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS cost_limit bigint CHECK(cost_limit BETWEEN 1 AND 5000000);
  CREATE INDEX IF NOT EXISTS monthly ON ledger(owner,month);
  `);
     })

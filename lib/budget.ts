@@ -49,6 +49,12 @@ export async function reserve(
   const sql = await migrate();
   return sql.begin(async (q) => {
     await q`select pg_advisory_xact_lock(hashtextextended(${owner},1))`;
+    if (Date.now() >= rate.validUntil) throw Error("Expired price");
+    // A retry cannot silently raise the cap selected for the task's first call.
+    const [limit] =
+      await q`update tasks set cost_limit=coalesce(cost_limit,${taskCap})
+      where owner=${owner} and id=${task} returning cost_limit`;
+    if (!limit) throw Error("Task unavailable");
     const [existing] =
       await q`select * from ledger where owner=${owner} and call=${call}`;
     if (existing) {
@@ -60,13 +66,19 @@ export async function reserve(
         throw Error("Call conflict");
       return false; // Never dispatch a duplicate, including after a crash.
     }
+    // Capture one UTC accounting month under the lock for both check and insert.
+    const [clock] =
+      await q`select date_trunc('month',clock_timestamp() at time zone 'UTC')::date::text as month`;
     const [totals] =
-      await q`select coalesce(sum(coalesce(actual,reserved)) filter(where month=date_trunc('month',clock_timestamp() at time zone 'UTC')::date),0) as monthly,coalesce(sum(coalesce(actual,reserved)) filter(where task=${task}),0) as total from ledger where owner=${owner}`;
-    if (BigInt(totals.total) + BigInt(cost) > taskCap)
+      await q`select coalesce(sum(coalesce(actual,reserved)) filter(where actual is null or month=${clock.month}::date or settled_month=${clock.month}::date),0) as monthly,coalesce(sum(coalesce(actual,reserved)) filter(where task=${task}),0) as total from ledger where owner=${owner}`;
+    if (
+      BigInt(totals.total) + BigInt(cost) >
+      Math.min(taskCap, Number(limit.cost_limit))
+    )
       throw Error("Task limit");
     if (BigInt(totals.monthly) + BigInt(cost) > ceiling)
       throw Error("Monthly limit");
-    await q`insert into ledger(owner,task,call,month,sku,reserved) values(${owner},${task},${call},date_trunc('month',clock_timestamp() at time zone 'UTC')::date,${sku},${cost})`;
+    await q`insert into ledger(owner,task,call,month,sku,reserved) values(${owner},${task},${call},${clock.month}::date,${sku},${cost})`;
     return true;
   });
 }
@@ -74,14 +86,15 @@ export async function settle(owner: string, call: string, actual: number) {
   if (!Number.isSafeInteger(actual) || actual < 0)
     throw Error("Invalid amount");
   const sql = await migrate();
-  const rows =
-    await sql`update ledger set actual=${actual} where owner=${owner} and call=${call} and reserved>=${actual} and (actual is null or actual=${actual}) returning call`;
+  const rows = await sql`update ledger set actual=${actual},
+       settled_month=coalesce(settled_month,date_trunc('month',clock_timestamp() at time zone 'UTC')::date)
+       where owner=${owner} and call=${call} and reserved>=${actual} and (actual is null or actual=${actual}) returning call`;
   if (!rows.length) throw Error("Reconcile manually. Hold retained.");
 }
 export async function usage(owner: string) {
   const sql = await migrate();
   const [row] =
-    await sql`select coalesce(sum(actual),0)::int as spent,coalesce(sum(reserved) filter(where actual is null),0)::int as held from ledger where owner=${owner} and month=date_trunc('month',now() at time zone 'UTC')::date`;
+    await sql`select coalesce(sum(actual),0)::int as spent,coalesce(sum(reserved) filter(where actual is null),0)::int as held from ledger where owner=${owner} and (actual is null or date_trunc('month',now() at time zone 'UTC')::date in (month,settled_month))`;
   return { ...row, limit: ceiling } as {
     spent: number;
     held: number;

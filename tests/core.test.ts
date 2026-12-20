@@ -178,3 +178,50 @@ test("theme text contrast", () => {
       );
     }
 });
+
+test("prior-month holds survive rollover and an approved task cap cannot be raised on retry", async () => {
+  const account = randomUUID();
+  const id = await create(account, {
+    prompt: "unknown",
+    requestId: randomUUID(),
+  });
+  const fees = {
+    input: 0,
+    output: 0,
+    tools: 0,
+    media: 0,
+    flat: 250000,
+    validUntil: Date.now() + 300000,
+  };
+  const registry = new Map([["sample", fees]]);
+  const hold = (task: string, call: string, limit: number) =>
+    reserve(
+      account,
+      task,
+      call,
+      "sample",
+      { input: 1, output: 1, tools: 0, media: 0 },
+      limit,
+      registry,
+    );
+  const original = randomUUID();
+  assert.equal(await hold(id, original, 250000), true);
+  await sql`update ledger set month=(month - interval '1 month')::date where owner=${account}`;
+  assert.equal((await usage(account)).held, 250000);
+  await assert.rejects(hold(id, randomUUID(), 5000000), /Task limit/);
+  const another = await create(account, {
+    requestId: randomUUID(),
+    prompt: "unknown",
+  });
+  await sql`update ledger set reserved=4900000 where owner=${account} and call=${original}`;
+  await assert.rejects(hold(another, randomUUID(), 5000000), /Monthly limit/);
+  await settle(account, original, 125000);
+  assert.deepEqual(await usage(account), {
+    spent: 125000,
+    held: 0,
+    limit: 5000000,
+  });
+  await assert.rejects(hold(id, randomUUID(), 5000000), /Task limit/);
+  await transition(account, id, "cancel");
+  await transition(account, another, "cancel");
+});

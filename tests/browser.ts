@@ -77,7 +77,12 @@ try {
   );
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.getByRole("button", { name: "Start task" }).click();
-  await page.locator(".status.completed").waitFor();
+  await page.locator(".content > .status.completed").waitFor();
+  await page
+    .locator("pre")
+    .filter({ hasText: "Invite speakers" })
+    .first()
+    .waitFor();
   assert.match(
     await page.locator("pre").first().innerText(),
     /Invite speakers/,

@@ -1,0 +1,44 @@
+import {migrate, type Tx} from './db'
+import {request} from './contracts'
+import {usage} from './budget'
+export class Problem extends Error{constructor(message:string,public status=400){super(message)}}
+export async function event(q:Tx,owner:string,id:string,state:string,detail=''){
+ const result=await q`update tasks set state=${state},detail=${detail} where owner=${owner} and id=${id} returning id`
+ if(!result.length)throw new Problem('Not found',404)
+ await q`insert into events(owner,task,state,detail) values(${owner},${id},${state},${detail})`
+ await q`insert into audit(owner,subject,action) values(${owner},${id},${state})`
+}
+export async function enqueue(q:Tx,owner:string,input:unknown){
+ const t=request.parse(input)
+ if([t.prompt,t.attachment].some(s=>s&&/[\x00-\x08\x0b\x0c\x0e-\x1f\uFFFD]/.test(s)))throw new Problem('Use UTF-8 plain text')
+ if(t.project && !(await q`select id from records where owner=${owner} and collection='projects' and id=${t.project}`).length)throw new Problem('Project unavailable')
+ const [added]=await q`insert into tasks(owner,request_id,prompt,kind,mode,project,attachment) values(${owner},${t.requestId},${t.prompt},${t.kind},${t.mode},${t.project},${t.attachment}) on conflict do nothing returning id`
+ if(added){await event(q,owner,added.id,'queued');return added.id as string}
+ const [same]=await q`select id from tasks where owner=${owner} and request_id=${t.requestId} and prompt=${t.prompt} and mode=${t.mode} and kind=${t.kind} and project is not distinct from ${t.project} and attachment is not distinct from ${t.attachment}`
+ if(!same)throw new Problem('Request ID already used',409)
+ return same.id as string
+}
+export async function create(owner:string,input:unknown){
+ const sql=await migrate()
+ return sql.begin(q=>enqueue(q,owner,input))
+}
+const active=['queued','planning','running','validating']
+export async function transition(owner:string,id:string,action:string){
+ const sql=await migrate()
+ return sql.begin(async q=>{
+ const [task]=await q`select state from tasks where owner=${owner} and id=${id} for update`
+ if(!task)throw new Problem('Not found',404)
+ const allowed:Record<string,[string[],string]>={pause:[active,'paused'],cancel:[[...active,'paused','blocked'],'cancelled'],resume:[['paused'],'queued'],retry:[['failed','blocked','cancelled'],'queued']}
+ const rule=Object.hasOwn(allowed,action)&&allowed[action]
+ if(!rule||!rule[0].includes(task.state))throw new Problem('Action unavailable',409)
+ await q`update tasks set lease=null,deadline=null,attempt=0 where owner=${owner} and id=${id}`
+ await event(q,owner,id,rule[1])
+ })
+}
+export async function snapshot(owner:string){
+ const sql=await migrate()
+ const tasks=await sql`select id,prompt,kind,state,detail,mode,project,created from tasks where owner=${owner} order by created desc limit 100`
+ const files=await sql`select id,task,name,created,mime from files where owner=${owner} order by created desc limit 250`
+ const rows=await sql`select collection,id,data,version from records where owner=${owner} order by created desc`
+ return {tasks,files,usage:await usage(owner),...Object.fromEntries(['projects','agents','memory','automations'].map(key=>[key,rows.filter(r=>r.collection===key)]))}
+}

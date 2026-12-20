@@ -84,8 +84,9 @@ async function route(req:NextRequest,ctx:{params:Promise<{path:string[]}>}){
  if(post&&!key){
  const input=collections[resource as keyof typeof collections].parse(await body(req))
  if('project'in input&&input.project&&!(await sql`select 1 from records where owner=${owner} and collection='projects' and id=${input.project}`).length)throw new Problem('Unknown project')
- if('tool'in input){
- const test=await render(input.tool,input.test,null,[])
+ if(resource==='agents'){
+ const config=collections.agents.parse(input)
+ const test=await render(config.tool,config.test,null,[])
  if(!test[0]?.body.length)throw new Problem('Dry run failed')
  Object.assign(input,{active:false,example:test.map(f=>f.name)})
  }

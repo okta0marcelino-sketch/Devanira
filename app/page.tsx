@@ -1,0 +1,229 @@
+'use client'
+import {useState,useRef,useEffect,useCallback,Fragment} from 'react'
+import type {FormEvent,ReactNode} from 'react'
+import {House,ListChecks,FolderClosed,Bot,Palette,Clock3,Files,ChartPie,Settings2,PanelLeft,Moon,Sun,ChevronDown,ArrowUp,Paperclip,Mic,ArrowUpRight,ArrowLeft,FileText,CodeXml,Image as ImageIcon,Table2,Clapperboard,Download,Trash2,Check,RefreshCw,Ellipsis,Menu,X,CircleHelp,ChevronRight,Plus,TriangleAlert,Info} from 'lucide-react'
+import type {Entry,FileInfo,Snapshot,Task} from '../lib/contracts'
+import {labels,examples} from './strings'
+const nav={home:House,tasks:ListChecks,projects:FolderClosed,agents:Bot,studio:Palette,automations:Clock3,files:Files,usage:ChartPie,settings:Settings2}
+const pages=Object.keys(nav)
+const icons=[ListChecks,ImageIcon,CodeXml,FileText,Table2,Clapperboard]
+const terminal=['completed','failed','cancelled','blocked','paused']
+const url='/api/v1/'
+type Detail=Task&{events:{seq:string,state:string,detail:string,created:string}[],files:FileInfo[]}
+async function api(path:string,body?:unknown,method=body?'POST':'GET'){
+ const response=await fetch(url+path,{method,cache:'no-store',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})
+ if(!response.ok)throw Error(response.status===401?'signIn':response.status>=500?'offline':'error')
+ return response.json()
+}
+function submit(fn:(data:FormData)=>void){return (e:FormEvent<HTMLFormElement>)=>{e.preventDefault();fn(new FormData(e.currentTarget))}}
+function usePref(key:string,initial:string){
+ const [value,set]=useState(initial)
+ useEffect(()=>{set(localStorage.getItem(key)??initial)},[key,initial])
+ return [value,(v:string)=>{set(v);try{localStorage.setItem(key,v)}catch{}}] as const
+}
+function Preview({id}:{id:string}){
+ const [text,set]=useState('')
+ useEffect(()=>{fetch(url+'artifacts/'+id+'?preview').then(r=>r.ok?r.text():'').then(set).catch(()=>set(''))},[id])
+ return <pre dir="auto">{text}</pre>
+}
+export default function Workspace(){
+ const [page,setPage]=useState('home'),[drawer,setDrawer]=useState(false),[slim,setSlim]=useState(false)
+ const [theme,setTheme]=usePref('theme','system'),[language,setLanguage]=usePref('language','en'),[dir,setDir]=usePref('dir','ltr')
+ const [dark,setDark]=useState(false),[draft,write]=usePref('draft',''),[mode,setMode]=usePref('mode','auto')
+ const [project,setProject]=useState(''),[offset,setOffset]=useState(0),[upload,setUpload]=useState<{name:string,text:string}>()
+ const [locked,lock]=useState(false)
+ const [message,msg]=useState(''),[busy,setBusy]=useState(false),[store,save]=useState<Snapshot&{local:boolean}>()
+ const [task,select]=useState<Detail>(),[tool,setTool]=useState('poster'),[art,setArt]=useState(''),[recording,listen]=useState(false)
+ const input=useRef<HTMLTextAreaElement>(null),file=useRef<HTMLInputElement>(null),menu=useRef<HTMLDialogElement>(null)
+ const key=useRef(''),action=useRef(false)
+ const lang=language==='id'?1:0,t=(k:string)=>labels[k]?.[lang]??k
+ const money=(n:number)=>new Intl.NumberFormat(language,{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:6}).format(n/1e6)
+ const date=(s:string)=>new Intl.DateTimeFormat(language,{dateStyle:'medium',timeStyle:'short'}).format(new Date(s))
+ const report=useCallback((e:unknown)=>{if(e instanceof Error&&e.message==='signIn')lock(true);msg(e instanceof Error&&Object.hasOwn(labels,e.message)?e.message :'offline')},[])
+ const refresh=useCallback(async()=>{save(await api('workspace'))},[])
+ const load=useCallback(async()=>{try{await refresh();lock(false);msg('')}catch(e){report(e)}},[refresh,report])
+ useEffect(()=>{
+ load()
+ if(process.env.NODE_ENV==='production'&&navigator.serviceWorker)navigator.serviceWorker.register('/sw.js').catch(()=>{})
+ const reconnect=()=>{load();if(location.hash.startsWith('#tasks/'))window.dispatchEvent(new Event('hashchange'))}
+ window.addEventListener('online',reconnect)
+ return ()=>window.removeEventListener('online',reconnect)
+ },[load])
+ useEffect(()=>{
+ const mq=matchMedia('(prefers-color-scheme: dark)')
+ const sync=()=>{const night=theme==='system'?mq.matches:theme==='dark';setDark(night);document.documentElement.dataset.theme=night?'dark':'light'}
+ sync();mq.addEventListener('change',sync)
+ return ()=>mq.removeEventListener('change',sync)
+ },[theme])
+ useEffect(()=>{document.documentElement.lang=language;document.documentElement.dir=dir},[language,dir])
+ useEffect(()=>{
+ let token=0
+ function route(){
+ const [section,id]=location.hash.slice(1).split('/')
+ const next=[...pages,'help'].includes(section)?section:'home'
+ const current=++token
+ setPage(next);select(undefined);setDrawer(false);window.scrollTo(0,0)
+ if(next==='tasks'&&id&&/^[a-f0-9-]{36}$/.test(id))api('tasks/'+id).then(data=>{if(current===token)select(data)}).catch(report)
+ if(next!=='home')refresh().catch(report)
+ }
+ route();window.addEventListener('hashchange',route)
+ return ()=>{token++;window.removeEventListener('hashchange',route)}
+ },[refresh,report])
+ const taskId=task?.id, state=task?.state
+ useEffect(()=>{
+ if(!taskId||terminal.includes(state||''))return
+ const events=new EventSource(url+'tasks/'+taskId+'/events')
+ let active=true
+ const update=async()=>{try{const detail=await api('tasks/'+taskId);if(active){select(detail);if(terminal.includes(detail.state))await refresh()}}catch(e){report(e)}}
+ events.onmessage=update
+ const timer=setInterval(update,6500)
+ return ()=>{active=false;events.close();clearInterval(timer)}
+ },[taskId,state,refresh,report])
+ useEffect(()=>{if(drawer)menu.current?.showModal();else menu.current?.close()},[drawer])
+ function go(next:string){
+ setDrawer(false);if(message!=='signIn')msg('')
+ if(location.hash==='#'+next)window.dispatchEvent(new Event('hashchange'))
+ else location.hash=next
+ }
+ async function perform(fn:()=>Promise<void>){
+ if(action.current)return
+ action.current=true;setBusy(true);msg('')
+ try{await fn()}catch(e){report(e)}finally{setBusy(false);action.current=false}
+ }
+ function send(prompt=draft,kind='auto',agent=false){
+ if(!prompt.trim())return
+ perform(async()=>{
+ const payload={prompt,kind,mode:kind==='auto'?mode:'auto',attachment:kind==='auto'?upload?.text:null,project:agent?null:project||null}
+ const content=JSON.stringify(payload)
+ if(!key.current.startsWith(content))key.current=content+crypto.randomUUID()
+ const result=await api('tasks',{...payload,requestId:key.current.slice(-36)})
+ key.current=''
+ if(kind==='auto'){write('');setUpload(undefined)}
+ go('tasks/'+result.id)
+ })
+ }
+ function dictate(){
+ type Speech={lang:string,start:()=>void,onresult:(e:{results:{transcript:string}[][]})=>void,onerror:()=>void,onend:()=>void}
+ const w=window as unknown as Record<string,new()=>Speech>
+ const S=w.SpeechRecognition||w.webkitSpeechRecognition
+ if(!S){msg('unsupported');return}
+ if(!confirm(t('consent')))return
+ const s=new S();s.lang=lang?'id-ID':'en-US';s.onresult=e=>write((draft+' '+e.results[0][0].transcript).trim());s.onerror=()=>msg('unsupported');s.onend=()=>listen(false);listen(true);s.start()
+ }
+ function attach(f?:File){
+ if(!f)return
+ if(f.size>32000||!f.size||!/[.](txt|md|csv)$/i.test(f.name)){msg('fileError');return}
+ f.arrayBuffer().then(b=>{const text=new TextDecoder('utf-8',{fatal:true}).decode(b);if(text.includes('\0'))throw Error();setUpload({name:f.name,text});msg('')}).catch(()=>msg('fileError'))
+ }
+ function button(label:string,icon:ReactNode,onClick:()=>void,cls='icon'){
+ return <button className={cls} title={t(label)} aria-label={t(label)} onClick={onClick}>{icon}</button>
+ }
+ function navigation(){
+ return <><div className="brand"><img src="/mark.svg" width="38" height="38" alt=""/>Devanira{drawer&&button('close',<X/>,()=>setDrawer(false))}</div>
+ <nav aria-label={t('workspace')}>{Object.entries(nav).map(([k,Icon],i)=><Fragment key={k}>
+ {i===3&&<div className="groupLabel">{t('workspace')}</div>}{i===7&&<div className="push"/>}
+ <button aria-current={k===page?'page':undefined} onClick={()=>go(k)}><Icon/>{t(k)}</button></Fragment>)}</nav>
+ <button className="profile" onClick={()=>go('settings')}><span className="avatar">O</span><span>Okta<small>{t('personal')}</small></span><ChevronRight/></button></>
+ }
+ function home(){
+ return <section className="welcome">
+ <img className="fox" src="/fox.svg" alt=""/>
+ <h1>{t('question')}</h1>
+ <div className="composer">
+ {upload&&<button className="chip" onClick={()=>setUpload(undefined)}>{upload.name}<X/></button>}
+ <textarea dir="auto" aria-label={t('placeholder')} placeholder={t('placeholder')} ref={input} maxLength={8000} disabled={busy} value={draft} onChange={e=>write(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();send()}}}/>
+ <div className="toolbar">
+ <input hidden type="file" accept=".txt,.csv,.md" ref={file} onChange={e=>{attach(e.target.files?.[0]);e.target.value=''}}/>
+ {button('attach',<Paperclip/>,()=>file.current?.click())}
+ <span className="divider"/><label className="mode"><select aria-label={t('mode')} value={mode} onChange={e=>setMode(e.target.value)}>{['auto','economy','expert'].map(x=><option key={x} value={x}>{t(x)}</option>)}</select><ChevronDown/></label>
+ <span className="spacer"/>{button('voice',<Mic/>,dictate,recording?'icon active':'icon')}
+ <button className="send" aria-label={t('send')} title={t('send')} disabled={!draft.trim()||busy} onClick={()=>send()}><ArrowUp/></button>
+ </div></div>
+ {recording&&<p role="status">{t('listen')}</p>}
+ {mode==='expert'&&<p>{t('gateway')}</p>}
+ {project&&<button className="chip" onClick={()=>setProject('')}><FolderClosed/>{store?.projects.find(p=>p.id===project)?.data.name}<X/></button>}
+ <div className="suggest"><div className="subhead">{t('examples')}{button('refresh',<RefreshCw/>,()=>setOffset((offset+2)%6))}</div>
+ <div className="examples">{[0,1,2,3].map(i=>{const n=(i+offset)%6,Icon=icons[n];return <button key={n} onClick={()=>{write(examples[n][lang+3]);setMode('auto');input.current?.focus()}}><span className={'tile c'+n}><Icon/></span>{examples[n][lang+1]}<ArrowUpRight/></button>})}</div></div>
+ </section>
+ }
+ function files(list:FileInfo[],preview=false){
+ return list.map(f=><div className="file" key={f.id}>
+ {preview&&f.mime==='image/png'&&<img className="preview" src={url+'artifacts/'+f.id+'?preview'} alt={t('poster')}/>}
+ {preview&&f.mime==='video/mp4'&&<video controls src={url+'artifacts/'+f.id+'?preview'}/>}
+ {preview&&['text/markdown','text/plain','text/csv'].includes(f.mime)&&<Preview id={f.id}/>}
+ <a className="row" download href={url+'artifacts/'+f.id}><FileText/><span>{f.name}<small>{date(f.created)}</small></span><Download/></a></div>)
+ }
+ function status(state:string){return <span className={'status '+state}>{state==='completed'?<Check/>:state==='blocked'||state==='failed'?<TriangleAlert/>:<Clock3/>}{t(state)}</span>}
+ function tasks(data:Snapshot){
+ if(!task)return <><button className="primary" onClick={()=>go('home')}><Plus/>{t('new')}</button>
+ {!data.tasks.length&&<p>{t('empty')}</p>}{data.tasks.map(r=><button key={r.id} className="row" onClick={()=>go('tasks/'+r.id)}><span className="title">{r.prompt.slice(0,100)}<small>{date(r.created)}</small></span>{status(r.state)}</button>)}</>
+ const actions=task.state==='paused'?['resume','cancel']:['failed','blocked','cancelled'].includes(task.state)?['retry']:task.state==='completed'?[]:['pause','cancel']
+ return <><button className="link" onClick={()=>go('tasks')}><ArrowLeft/>{t('tasks')}</button>
+ <h1 dir="auto">{task.prompt}</h1>{status(task.state)}
+ {task.detail&&<p>{t(task.detail)}</p>}
+ <div className="actions"><button className="primary" onClick={()=>{write(task.prompt);setMode(task.mode);setProject(task.project??'');setUpload(task.attachment?{name:'attachment.txt',text:task.attachment}:undefined);go('home')}}>{t('revise')}</button>
+ {actions.map(a=><button className="secondary" disabled={busy} key={a} onClick={()=>perform(async()=>{await api('tasks/'+task.id+'/'+a,{});select(await api('tasks/'+task.id))})}>{t(a)}</button>)}</div>
+ {files(task.files,true)}
+ <h2>{t('history')}</h2><ol aria-live="polite">{task.events.map(e=><li key={e.seq}>{t(e.state)} <small>{date(e.created)}</small></li>)}</ol>
+ <p>{t('cost')} · {money(0)}</p></>
+ }
+ function panel(data:Snapshot&{local:boolean}){
+ function mutate(path:string,body?:unknown,method?:string){
+ perform(async()=>{await api(path,body,method);await refresh()})
+ }
+ function remove(collection:string,e:Entry){
+ return button('delete',<Trash2/>,()=>{if(confirm(t('confirm')))mutate(collection+'/'+e.id,{},'DELETE')})
+ }
+ function projectList(){return <select aria-label={t('projects')} value={project} onChange={e=>setProject(e.target.value)}><option value="">{t('all')}</option>{data.projects.map(e=><option key={e.id} value={e.id}>{e.data.name}</option>)}</select>}
+ function field(k:string,max=80){return <label>{t(k)}<input name={k} required maxLength={max}/></label>}
+ const active=data.agents.filter(e=>e.data.active)
+ switch(page){
+ case 'tasks':return tasks(data)
+ case 'files':return data.files.length?files(data.files):<p>{t('emptyFiles')}</p>
+ case 'projects':return <><form onSubmit={submit(f=>mutate('projects',Object.fromEntries(f)))}>{field('name')}<button className="primary">{t('add')}</button></form>
+ {data.projects.map(e=><section className="record" key={e.id}><div className="row"><strong>{e.data.name}</strong>{remove('projects',e)}</div>
+ <button className="link" onClick={()=>{setProject(e.id);go('home')}}><Plus/>{t('new')}</button>
+ {data.tasks.filter(r=>r.project===e.id).map(r=><button key={r.id} className="row" onClick={()=>go('tasks/'+r.id)}>{r.prompt.slice(0,75)}{status(r.state)}</button>)}</section>)}</>
+ case 'agents':return <><p>{t('permissions')}</p><form onSubmit={submit(f=>mutate('agents',{...Object.fromEntries(f),budget:0,scope:'none'}))}>
+ {field('name')}{field('objective',300)}
+ <label>{t('tools')}<select name="tool">{['checklist','notes','poster','website','table'].map(k=><option key={k} value={k}>{t(k)}</option>)}</select></label>
+ {field('instructions',600)}{field('test',500)}<button className="primary">{t('dry')}</button></form>
+ {data.agents.map(e=><section className="record" key={e.id}><div className="row"><strong>{e.data.name} · v{e.version}</strong>{remove('agents',e)}</div><p>{e.data.objective} · {t(e.data.tool!)}</p><pre>{e.data.instructions}</pre>
+ <p>{t(e.data.active?'active':'tested')} · {e.data.example?.join(', ')}</p>
+ {e.data.active?<button className="secondary" onClick={()=>send(e.data.instructions,e.data.tool,true)}>{t('run')}</button>:<button className="secondary" onClick={()=>mutate('agents/'+e.id+'/activate',{version:e.version})}>{t('activate')}</button>}</section>)}</>
+ case 'automations':return <>{active.length?<form onSubmit={submit(f=>mutate('automations',{agent:f.get('agent'),when:new Date(String(f.get('when'))).toISOString(),zone:Intl.DateTimeFormat().resolvedOptions().timeZone}))}>
+ <label>{t('agents')}<select name="agent">{active.map(e=><option key={e.id} value={e.id}>{e.data.name}</option>)}</select></label><label>{Intl.DateTimeFormat().resolvedOptions().timeZone}<input required type="datetime-local" name="when"/></label><button className="primary">{t('schedule')}</button>
+ </form>:<><p>{t('first')}</p><button className="primary" onClick={()=>go('agents')}>{t('agents')}</button></>}
+ {data.automations.map(e=><div className="row" key={e.id}><span>{data.agents.find(a=>a.id===e.data.agent)?.data.name}<small>{date(e.data.when!)}</small></span>{e.data.run?<button onClick={()=>go('tasks/'+e.data.run)}>{t('tasks')}<ArrowUpRight/></button>:remove('automations',e)}</div>)}</>
+ case 'usage':return <><h2>{t('monthly')}</h2><h1>{money(data.usage.limit-data.usage.spent-data.usage.held)} {t('left')}</h1>
+ <progress aria-label={t('monthly')} max={data.usage.limit} value={data.usage.held+data.usage.spent}/><div className="row">{t('spent')}<strong>{money(data.usage.spent)}</strong></div><div className="row">{t('held')}<strong>{money(data.usage.held)}</strong></div><p>{t('notice')}</p><p>{t('gateway')}</p></>
+ case 'studio':return <><p>{t('creative')}</p><form onSubmit={submit(()=>send(art,tool))}><label>{t('tools')}<select value={tool} onChange={e=>setTool(e.target.value)}>{['poster','video','website'].map(k=><option key={k} value={k}>{t(k)}</option>)}</select></label>
+ <label>{t('story')}<textarea required maxLength={8000} value={art} onChange={e=>setArt(e.target.value)}/></label>
+ <ol>{art.split(/[\n|]/).filter(Boolean).map((v,i)=><li key={i}>{v}</li>)}</ol>
+ <button className="primary">{t('export')}</button></form></>
+ case 'settings':return <><label className="row">{t('theme')}<select value={theme} onChange={e=>setTheme(e.target.value)}>{['light','dark','system'].map(x=><option key={x} value={x}>{t(x)}</option>)}</select></label>
+ <label className="row">{t('language')}<select value={language} onChange={e=>setLanguage(e.target.value)}><option value="en">English</option><option value="id">Bahasa Indonesia</option></select></label>
+ <label className="row">{t('direction')}<select value={dir} onChange={e=>setDir(e.target.value)}><option value="ltr">LTR</option><option value="rtl">RTL</option></select></label>
+ <h2>{t('memory')}</h2><form onSubmit={submit(f=>mutate('memory',{note:f.get('note'),project:project||null}))}>{projectList()}{field('note',500)}<button className="primary">{t('add')}</button></form>
+ {data.memory.map(e=><div key={e.id} className="row"><span>{e.data.note}<small>{data.projects.find(p=>p.id===e.data.project)?.data.name||t('all')}</small></span>{remove('memory',e)}</div>)}
+ {!data.local&&<button className="secondary" onClick={()=>perform(async()=>{await api('session',{},'DELETE');write('');location.reload()})}>{t('logout')}</button>}</>
+ case 'help':return <><p>{t('guide')}</p><p>{t('gateway')}</p>{examples.map((e,i)=><button className="row" key={i} onClick={()=>{write(e[3+lang]);setMode('auto');go('home')}}>{e[1+lang]}<ArrowUpRight/></button>)}</>
+ }
+ }
+ if(locked)return <main className="locked"><form onSubmit={submit(f=>perform(async()=>{await api('session',{token:f.get('key')});await load()}))}><img width="54" src="/mark.svg" alt=""/><h1>Devanira</h1>{message&&message!=='signIn'&&<p role='alert'>{t(message)}</p>}<label>{t('key')}<input type="password" autoComplete="current-password" name="key" required/></label><button className="primary">{t('signIn')}</button></form></main>
+ return <div className={'shell '+(slim?'slim':'')}>
+ <aside>{navigation()}</aside>
+ <dialog aria-label={t('menu')} ref={menu} onClose={()=>setDrawer(false)}>{drawer&&<div className="drawer">{navigation()}</div>}</dialog>
+ <main><header>
+ {button('menu',<PanelLeft/>,()=>setSlim(!slim),'icon desktop')}
+ {button('menu',<Menu/>,()=>setDrawer(true),'icon mobile')}
+ <span className="crumb">{t(page)}</span><span className="wordmark">Devanira</span>
+ <span className="spacer"/>{button(dark?'light':'dark',dark?<Sun/>:<Moon/>,()=>setTheme(dark?'light':'dark'))}
+ {button('help',<CircleHelp/>,()=>go('help'),'icon desktop')}
+ </header>
+ {message&&<div className="notice" role="alert"><Info/>{t(message)}<button onClick={load}>{t('retry')}</button></div>}
+ {page==='home'?home():<section className="content">{!(page==='tasks'&&task)&&<h1>{t(page)}</h1>}{store?panel(store):<p role="status">{t('loading')}</p>}</section>}
+ </main>
+ <nav className="bottom" aria-label={t('menu')}>{[...pages.slice(0,3),'more'].map(k=>{const Icon=nav[k as keyof typeof nav]??Ellipsis;return <button key={k} aria-current={k===page?'page':undefined} onClick={()=>k==='more'?setDrawer(true):go(k)}><Icon/>{t(k)}</button>})}</nav>
+ </div>
+}

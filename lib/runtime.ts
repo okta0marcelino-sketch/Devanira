@@ -51,7 +51,7 @@ export async function work(){
  const kind=task.kind==='auto'?classify(prompt):task.kind
  if(steps<4)throw new Unsupported('steps')
  if(task.mode==='expert'||kind==='unknown')throw new Unsupported('gateway')
- const memories=await sql`select data->>'note' as note from records where owner=${owner} and collection='memory' and (data->>'project' is null or data->>'project'=${project}) order by created desc limit 20`
+ const memories=task.kind!=='auto'?[]:await sql`select data->>'note' as note from records where owner=${owner} and collection='memory' and (data->>'project' is null or data->>'project'=${project}) order by created desc limit 20`
  const relevant=memories.map(r=>r.note as string).filter(note=>note.toLowerCase().split(/\s+/).some(w=>w.length>3&&prompt.toLowerCase().includes(w))).slice(0,3)
  if(!await record('running',kind))return true
  const files=await render(kind,prompt,attachment??null,relevant,signal.signal)

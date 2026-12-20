@@ -1,0 +1,35 @@
+[Unit]
+Description=Devanira local task worker
+After=postgresql.service
+
+[Service]
+Type=simple
+User=devanira-worker
+Group=devanira-worker
+WorkingDirectory=/srv/devanira/current
+EnvironmentFile=/etc/devanira/worker.env
+ExecStart=/usr/bin/node --import tsx lib/worker.ts
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX
+InaccessiblePaths=-/run/docker.sock -/var/run/docker.sock
+CapabilityBoundingSet=
+MemoryMax=1536M
+CPUQuota=100%
+TasksMax=64
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

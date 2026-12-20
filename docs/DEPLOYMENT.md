@@ -1,0 +1,58 @@
+# Private setup and rollback
+
+No live migration, deployment, customer communication, production credential change or publication is authorized by this guide. Use a new database. Do not point this implementation at an existing workspace until the owner and schema migration have been reviewed.
+
+## Run locally
+
+Install Node.js 24, npm, PostgreSQL with matching client tools, Chromium and FFmpeg with ffprobe, AAC, libx264 and Flite. Install DejaVu Serif and Sans. Use a non-root account with permission to create its own databases. From the repository root, use Bash and a local PostgreSQL Unix socket. Set PGHOST for your installation. Authentication should use peer credentials or a private password file.
+
+```bash
+npm ci
+export PGHOST=/var/run/postgresql
+createdb devanira
+createdb devanira_test
+export PGDATABASE=devanira
+export DEVANIRA_LOCAL=1
+PGDATABASE=devanira_test TEST_DATABASE=isolated npm test
+npm run lint
+npm run build
+npm run worker &
+npm start -- -H 127.0.0.1 -p 3111
+```
+
+Open http://127.0.0.1:3111 on this machine only. Keep the worker running. The API and worker both run the additive initialization guarded by a transaction lock. Only run HTTP and browser tests against a **disposable** database. These tests create tasks and files.
+
+```bash
+export BASE_URL=http://127.0.0.1:3111
+export CHROMIUM=/usr/bin/chromium
+npm run e2e
+npm run test:http
+```
+
+On a remote installation remove DEVANIRA_LOCAL, define APP_ORIGIN as the exact HTTPS origin, provision OWNER_KEY from at least 32 random bytes in a secret store and protect the reverse proxy against spoofed Host and forwarded headers. Bind Next to loopback behind TLS. Disable proxy buffering for SSE, allow a 90 second stream idle timeout and enforce login rate limits. Enforce request body limits at both layers. Do not expose dev mode. Keep remote access private until session and permission reviews are complete.
+
+## Service boundaries
+
+The example systemd unit in ops/ is for review. It assumes a local Postgres Unix socket and a trusted service account. Adjust the verified Node path and filesystem ownership on staging. Put PGHOST, PGDATABASE and PGUSER in worker.env and use peer authentication. No browser signing key, provider token, SSH credential, container socket or ambient network route belongs there. Run a separate unprivileged web identity. Split schema migration from runtime permissions and add database role restrictions before deployment. Run systemd-analyze verify and test a real render in the sandbox. Start with one job. Benchmark CPU, RSS, temp space and swap under representative load before increasing limits.
+
+## Backup, restore test and rollback
+
+Use restricted host ownership and an encrypted, versioned off-host destination. Set BACKUP_DIR and PostgreSQL connection environment variables. Run ops/backup.sh before upgrades. Store the previous immutable release SHA and a copy of configuration references. Test a restore into a **new** isolated database without granting workers external egress.
+
+```bash
+createdb devanira_restore_review
+pg_restore --exit-on-error --no-owner -d devanira_restore_review "$BACKUP_FILE"
+psql -d devanira_restore_review -c 'SELECT state, count(*) FROM tasks GROUP BY state'
+psql -d devanira_restore_review -c 'SELECT count(*), sum(octet_length(body)) FROM files'
+psql -d devanira_restore_review -c 'SELECT month, sum(coalesce(actual,reserved)) FROM ledger GROUP BY month'
+```
+
+Compare to source totals at the backup checkpoint. Verify checksums of sampled files, log in and test replay while scheduling remains disabled. For rollback, stop new submissions and drain or fence workers. Switch to the previous compatible release. For a breaking schema restore to a separate database, account for post-backup work and reconcile all unresolved holds before any cutover. Require explicit owner approval for production changes. Never replay paid operations from a restored snapshot.
+
+## Mobile
+
+Install Flutter 3.50.3, JDK 21, Android platform and build tools 36, and NDK 28.2.13676358 if required by the Gradle plugin. The checked-in Android project prevents silent SDK downloads. From mobile/ run flutter pub get, flutter analyze, flutter test and flutter build apk --debug. Use adb install on an authorized device. The application needs a trusted HTTPS private workspace and owner key. Clear keys before sharing a device. Android Capture can be built independently from the root with ANDROID_HOME set and bash scripts/build-capture.sh. The temporary debug key is generated per build. This app is offline only and has a different application ID.
+
+Use a compatible macOS runner with Xcode, iOS SDK, simulator and CocoaPods as required by plugins. Check flutter doctor -v and xcodebuild -version. Run flutter build ios --debug --simulator and install the resulting Runner.app on a booted simulator. The manual mobile workflow builds a simulator bundle and a debug Android artifact. Verify its toolchain and billing before running it. It has no publishing step. For a device IPA choose an authorized team, verify the bundle ID, Keychain entitlements and provisioning profile, sign in Xcode and use flutter build ipa on macOS only after approval. Set up a separate watchOS companion target with the SwiftUI files and its own assets and entitlements. Implement and validate the phone bridge before enabling handoff. Never embed an owner key in a distributed build.
+
+Flutter desktop runners need a platform toolchain, secure storage libraries and packaging review. Linux requires GTK and libsecret. Windows needs Visual Studio C++ support. macOS needs Xcode and sandbox entitlements. Verify on actual signed hosts. No store listing or distribution has occurred.

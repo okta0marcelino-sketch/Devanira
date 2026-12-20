@@ -95,6 +95,18 @@ await call("automations", schedule(), 400);
 await call("agents/" + a.id + "/activate", { version: 99 }, 409);
 await call("agents/" + a.id + "/activate", { version: a.version });
 const event = await call("automations", schedule(), 201);
+const revision = await call(
+  "agents/" + a.id + "/versions",
+  { ...config, instructions: "Map, umbrella" },
+  201,
+);
+assert.equal(revision.version, 2);
+assert.equal(revision.data.active, false);
+assert.equal(revision.data.previous, a.id);
+await call("automations", { ...schedule(), agent: revision.id }, 400);
+await call("agents/" + revision.id + "/activate", { version: 1 }, 409);
+await call("agents/" + revision.id + "/activate", { version: 2 });
+await call("agents/" + revision.id, undefined, 200, "DELETE");
 let run;
 for (let i = 0; i < 40 && !run; i++) {
   await sleep(1000);

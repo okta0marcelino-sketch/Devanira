@@ -56,6 +56,7 @@ for (const endpoint of [
 ])
   add("get", endpoint);
 add("post", "tasks", 202, request);
+add("post", "agents/{id}/versions", 201, collections.agents);
 for (const a of ["cancel", "pause", "resume", "retry"])
   add("post", "tasks/{id}/" + a);
 for (const [key, schema] of Object.entries(collections)) {

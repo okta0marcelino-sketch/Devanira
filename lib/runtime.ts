@@ -10,15 +10,18 @@ export const retries = bounded("TASK_RETRIES", 2, 0);
 export const steps = bounded("TASK_STEPS", 8, 1);
 async function schedules(q: Tx) {
   const rows =
-    await q`select * from records where collection='automations' and not data?'run' and (data->>'when')::timestamptz<=now() order by created limit 1 for update skip locked`;
+    await q`select s.id, s.owner, a.data as profile
+      from records s join records a on a.owner=s.owner and a.id::text=s.data->>'agent'
+      where s.collection='automations' and not s.data?'run'
+        and a.collection='agents' and a.data->>'active'='true'
+        and coalesce(s.data->>'approvedVersion',a.version::text)=a.version::text
+        and (s.data->>'when')::timestamptz<=now()
+      order by s.created limit 1 for update of a,s skip locked`;
   for (const row of rows) {
-    const [agent] =
-      await q`select data from records where owner=${row.owner} and collection='agents' and id=${row.data.agent} and data->>'active'='true' for update`;
-    if (!agent) continue;
     const id = await enqueue(q, row.owner, {
       requestId: row.id,
-      prompt: agent.data.instructions,
-      kind: agent.data.tool,
+      prompt: row.profile.instructions,
+      kind: row.profile.tool,
     });
     await q`update records set data=data||jsonb_build_object('run',${id}::text) where owner=${row.owner} and collection='automations' and id=${row.id}`;
   }

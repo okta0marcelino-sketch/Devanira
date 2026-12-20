@@ -5,7 +5,7 @@ import { migrate } from "../../../../lib/db";
 import { id, collections } from "../../../../lib/contracts";
 import { create, Problem, snapshot, transition } from "../../../../lib/tasks";
 import { usage } from "../../../../lib/budget";
-import { render } from "../../../../lib/skills";
+import { saveProfile } from "../../../../lib/agents";
 export const dynamic = "force-dynamic";
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, {
@@ -187,6 +187,9 @@ async function route(
         },
       });
     }
+    if (resource === "agents" && post && (!key || action === "versions")) {
+      return json(await saveProfile(owner, await body(req), key), 201);
+    }
     if (Object.hasOwn(collections, resource)) {
       if (post && !key) {
         const input = collections[resource as keyof typeof collections].parse(
@@ -200,24 +203,19 @@ async function route(
           ).length
         )
           throw new Problem("Unknown project");
-        if (resource === "agents") {
-          const config = collections.agents.parse(input);
-          const test = await render(config.tool, config.test, null, []);
-          if (!test[0]?.body.length) throw new Problem("Dry run failed");
-          Object.assign(input, {
-            active: false,
-            example: test.map((f) => f.name),
-          });
-        }
         if ("agent" in input) {
-          if (
-            Date.parse(input.when) <= Date.now() ||
-            !(
-              await sql`select id from records where collection='agents' and owner=${owner} and id=${input.agent} and data->>'active'='true'`
-            ).length
-          )
-            throw new Problem("Choose an active agent and future time");
-          new Intl.DateTimeFormat("en", { timeZone: input.zone });
+          const schedule = collections.automations.parse(input);
+          new Intl.DateTimeFormat("en", { timeZone: schedule.zone });
+          return await sql.begin(async (q) => {
+            const [approved] =
+              await q`select version from records where owner=${owner} and collection='agents' and id=${schedule.agent} and data->>'active'='true' for update`;
+            if (!approved || Date.parse(schedule.when) <= Date.now())
+              throw new Problem("Choose an active agent and future time");
+            const [entry] =
+              await q`insert into records(owner,collection,data) values(${owner},'automations',${q.json({ ...schedule, approvedVersion: approved.version })}) returning id,data,version`;
+            await q`insert into audit(owner,subject,action) values(${owner},${entry.id},'schedule_once')`;
+            return json(entry, 201);
+          });
         }
         const [row] =
           await sql`insert into records(owner,collection,data) values(${owner},${resource},${sql.json(input)}) returning id,data,version`;
@@ -237,8 +235,10 @@ async function route(
       }
       if (key && req.method === "DELETE") {
         await sql.begin(async (q) => {
-          if (resource === "agents")
+          if (resource === "agents") {
+            await q`select id from records where owner=${owner} and collection='agents' and id=${key} for update`;
             await q`delete from records where owner=${owner} and collection='automations' and data->>'agent'=${key} and not data?'run'`;
+          }
           if (
             resource === "projects" &&
             (

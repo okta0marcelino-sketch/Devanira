@@ -132,9 +132,17 @@ export const labels = {
   held: ["Reserved", "Dicadangkan"],
   left: ["Available", "Tersedia"],
   cost: ["Cost", "Biaya"],
+  budgetUsed: [
+    "of the budget is spent or reserved.",
+    "anggaran terpakai atau dicadangkan.",
+  ],
+  newVersion: [
+    "A revision needs new approval. Existing schedules keep their approved version.",
+    "Revisi perlu persetujuan baru. Jadwal lama tetap memakai versi yang disetujui.",
+  ],
   notice: [
-    "Resets on the first day of each month (UTC). Automatic top-up is off.",
-    "Diatur ulang pada awal bulan (UTC). Isi ulang otomatis nonaktif.",
+    "Resets on the first day of each month (UTC). Unresolved charges stay reserved. No automatic top-up.",
+    "Diatur ulang pada awal bulan (UTC). Biaya yang belum pasti tetap dicadangkan. Tanpa isi ulang otomatis.",
   ],
   tools: ["Local tools", "Alat lokal"],
   checklist: ["Checklist", "Daftar tugas"],

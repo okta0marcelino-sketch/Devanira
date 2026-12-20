@@ -112,6 +112,7 @@ function Preview({ id }: { id: string }) {
   return <pre dir="auto">{text}</pre>;
 }
 export default function Workspace() {
+  const [editing, setEditing] = useState<Entry>();
   const [page, setPage] = useState("home"),
     [drawer, setDrawer] = useState(false),
     [slim, setSlim] = useState(false);
@@ -675,11 +676,11 @@ export default function Workspace() {
         </select>
       );
     }
-    function field(k: string, max = 80) {
+    function field(k: string, max = 80, initial?: string) {
       return (
         <label>
           {t(k)}
-          <input name={k} required maxLength={max} />
+          <input name={k} required maxLength={max} defaultValue={initial} />
         </label>
       );
     }
@@ -737,19 +738,38 @@ export default function Workspace() {
           <>
             <p>{t("permissions")}</p>
             <form
+              key={editing?.id || "new-profile"}
               onSubmit={submit((f) =>
-                mutate("agents", {
-                  ...Object.fromEntries(f),
-                  budget: 0,
-                  scope: "none",
+                perform(async () => {
+                  const path = editing
+                    ? "agents/" + editing.id + "/versions"
+                    : "agents";
+                  await api(path, {
+                    ...Object.fromEntries(f),
+                    budget: 0,
+                    scope: "none",
+                  });
+                  setEditing(undefined);
+                  await refresh();
                 }),
               )}
             >
-              {field("name")}
-              {field("objective", 300)}
+              {editing && (
+                <>
+                  <strong>
+                    {t("revise")} · {editing.data.name} v{editing.version}
+                  </strong>
+                  <p>{t("newVersion")}</p>
+                  <button type="button" onClick={() => setEditing(undefined)}>
+                    {t("cancel")}
+                  </button>
+                </>
+              )}
+              {field("name", 80, editing?.data.name)}
+              {field("objective", 300, editing?.data.objective)}
               <label>
                 {t("tools")}
-                <select name="tool">
+                <select name="tool" defaultValue={editing?.data.tool}>
                   {["checklist", "notes", "poster", "website", "table"].map(
                     (k) => (
                       <option key={k} value={k}>
@@ -759,8 +779,8 @@ export default function Workspace() {
                   )}
                 </select>
               </label>
-              {field("instructions", 600)}
-              {field("test", 500)}
+              {field("instructions", 600, editing?.data.instructions)}
+              {field("test", 500, editing?.data.test)}
               <button className="primary">{t("dry")}</button>
             </form>
             {data.agents.map((e) => (
@@ -779,6 +799,15 @@ export default function Workspace() {
                   {t(e.data.active ? "active" : "tested")} ·{" "}
                   {e.data.example?.join(", ")}
                 </p>
+                <button
+                  className="link"
+                  onClick={() => {
+                    setEditing(e);
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  {t("revise")}
+                </button>
                 {e.data.active ? (
                   <button
                     className="secondary"
@@ -820,7 +849,7 @@ export default function Workspace() {
                   <select name="agent">
                     {active.map((e) => (
                       <option key={e.id} value={e.id}>
-                        {e.data.name}
+                        {e.data.name} · v{e.version}
                       </option>
                     ))}
                   </select>
@@ -857,7 +886,10 @@ export default function Workspace() {
             ))}
           </>
         );
-      case "usage":
+      case "usage": {
+        const used = data.usage.held + data.usage.spent;
+        const fraction = used / data.usage.limit;
+        const warning = [1, 0.9, 0.75, 0.5].find((mark) => fraction >= mark);
         return (
           <>
             <h2>{t("monthly")}</h2>
@@ -878,10 +910,21 @@ export default function Workspace() {
               {t("held")}
               <strong>{money(data.usage.held)}</strong>
             </div>
+            {warning && (
+              <p role="status" className="status blocked">
+                <TriangleAlert aria-hidden />
+                {new Intl.NumberFormat(language, {
+                  style: "percent",
+                  maximumFractionDigits: 1,
+                }).format(fraction)}{" "}
+                {t("budgetUsed")}
+              </p>
+            )}
             <p>{t("notice")}</p>
             <p>{t("gateway")}</p>
           </>
         );
+      }
       case "studio":
         return (
           <>

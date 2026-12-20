@@ -711,3 +711,29 @@ li {
     padding-inline: 3px;
   }
 }
+@container (max-width: 19rem) {
+  .toolbar {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    row-gap: 0.5rem;
+    margin-top: 0.4rem;
+    justify-items: center;
+  }
+  .toolbar .mode {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+  .mode select {
+    max-width: none;
+    width: 100%;
+    padding-inline-start: 0.3rem;
+  }
+  .toolbar .divider, .toolbar .spacer {
+    display: none;
+  }
+  .toolbar .send {
+    width: max(44px, 1.7rem);
+    height: max(44px, 1.7rem);
+  }
+}

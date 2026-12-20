@@ -10,6 +10,10 @@ A private, single-owner installation starts with a Next.js App Router shell and 
 4. Local tools produce Markdown, simple CSV, HTML, SVG and PNG, or a 720p English film from local text slides, Flite narration, SRT, and storyboard. FFmpeg receives fixed argv in an isolated temporary directory. FFprobe checks duration, dimensions and audio. Review rights and caption timing manually before distribution.
 5. The same transaction commits files and completion. Lease expiry replays deterministic work from its inputs. Pause and cancellation invalidate the current lease. Interrupted encodes are signaled. Remote side effects remain disabled. Events contain milestone categories only.
 
+## Agent versions and schedules
+
+Each profile can invoke one fixed local transformation with no memory and a zero budget. Saving a revision exercises the test input and the proposed instructions. The API requires both renders to produce the same set of nonempty filenames. The server serializes revisions per family. A revision receives a separate ID and requires explicit activation against that version. A one-time schedule stores the approved ID and version. The worker locks the matching schedule and approved profile while creating its task. Deleting a profile revokes its pending schedules. Already dispatched tasks need separate cancellation.
+
 ## Clients
 
 Web uses local text drafts and a versioned service worker that excludes API responses. The native Flutter app uses the same task identifiers and bearer API, encrypted storage, adaptive panes, and polling. Native apps must connect to a trusted deployment over HTTPS. Capture is a separate SDK-only Android utility without networking. watchOS source models draft handoff and status over WatchConnectivity. It still needs an Xcode companion target and paired phone bridge. OpenAPI is generated from schemas plus operation declarations. The Flutter client uses generated route constants and hand-written transport.

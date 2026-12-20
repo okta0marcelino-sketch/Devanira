@@ -295,6 +295,96 @@
         }
       }
     },
+    "/api/v1/agents/{id}/versions": {
+      "post": {
+        "operationId": "post_agents_id_versions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "objective": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "instructions": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600
+                  },
+                  "tool": {
+                    "type": "string",
+                    "enum": [
+                      "checklist",
+                      "notes",
+                      "poster",
+                      "website",
+                      "table"
+                    ]
+                  },
+                  "test": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "scope": {
+                    "type": "string",
+                    "const": "none"
+                  },
+                  "budget": {
+                    "type": "number",
+                    "const": 0
+                  }
+                },
+                "required": [
+                  "name",
+                  "objective",
+                  "instructions",
+                  "tool",
+                  "test",
+                  "scope",
+                  "budget"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/tasks/{id}/cancel": {
       "post": {
         "operationId": "post_tasks_id_cancel",

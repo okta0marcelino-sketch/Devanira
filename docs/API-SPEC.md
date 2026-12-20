@@ -12,6 +12,7 @@ Use the [OpenAPI contract](openapi.json). Regenerate it and mobile route constan
 | GET | /artifacts, /artifacts/{id} | Authenticated list and file. Only safe formats permit inline preview |
 | GET | /usage, /budget, /models | Integer micro-USD totals and authorized model list. Empty while blocked |
 | GET, POST | /projects, /memory, /agents, /automations | Owner-scoped list and creation. An agent must pass a bounded test run |
+| POST | /agents/{id}/versions | Submit complete replacement instructions and a test case. Returns a new inactive ID with its own version and previous ID. Existing schedules stay pinned to the approved ID |
 | POST | /agents/{id}/activate | Approve tested version using version number |
 | DELETE | /projects/{id}, /memory/{id}, /agents/{id}, /automations/{id} | Remove selected record. Deleting an agent cancels future scheduling |
 

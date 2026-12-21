@@ -9,6 +9,8 @@
 #   Asia/Jakarta on that date (ops/cutover-virtual-office.sh).
 # Safe to run again: existing secrets, database and certificates are kept.
 set -euo pipefail
+say() { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
+die() { printf '\n\033[1;31mBerhenti: %s\033[0m\n' "$*" >&2; exit 1; }
 
 domain=""
 email=""
@@ -20,13 +22,12 @@ for arg in "$@"; do
     --force) force=1 ;;
     --coexist) coexist=1 ;;
     --replace-vo=*) replace_vo=${arg#--replace-vo=} ;;
+    --*) die "Opsi tidak dikenal: $arg (pakai --coexist, --force atau --replace-vo=YYYY-MM-DD)" ;;
     *@*) email=$arg ;;
     *) domain=$arg ;;
   esac
 done
 repo=https://github.com/okta0marcelino-sketch/Devanira.git
-say() { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
-die() { printf '\n\033[1;31mBerhenti: %s\033[0m\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" = 0 ] || die "Jalankan sebagai root (ssh root@IP_SERVER)."
 . /etc/os-release
@@ -39,6 +40,10 @@ die() { printf '\n\033[1;31mBerhenti: %s\033[0m\n' "$*" >&2; exit 1; }
   die "Format email tidak valid."
 
 cd /root
+
+# Non-root services (postgres, _apt, devanira-*) cannot work when / is locked down.
+[ "$(stat -c %a /)" = 755 ] ||
+  die "Izin folder / adalah $(stat -c %a /), seharusnya 755. Perbaiki dengan: chmod 755 /  lalu ulangi."
 
 # The server must reach the internet and resolve names before anything else.
 getent hosts github.com >/dev/null ||
@@ -120,6 +125,13 @@ if [ -z "$port" ]; then
 fi
 
 say "5/9 Database"
+# Make sure a PostgreSQL cluster exists and is running (a failed first install can leave none).
+pgver=$(ls /usr/lib/postgresql | sort -n | tail -1)
+[ -n "$(pg_lsclusters -h 2>/dev/null)" ] || pg_createcluster "$pgver" main >/dev/null
+pg_lsclusters -h | while read -r ver name _; do pg_ctlcluster "$ver" "$name" start 2>/dev/null || true; done
+systemctl enable -q postgresql
+for _ in 1 2 3 4 5 6 7 8 9 10; do sudo -u postgres psql -qAtc 'select 1' >/dev/null 2>&1 && break; sleep 1; done
+sudo -u postgres psql -qAtc 'select 1' >/dev/null || die "PostgreSQL tidak bisa dijalankan. Lihat: journalctl -u postgresql -n 30"
 secrets=/root/devanira-credentials.txt
 if [ ! -f /etc/devanira/web.env ]; then
   dbpass=$(openssl rand -hex 24)

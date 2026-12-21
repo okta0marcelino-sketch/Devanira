@@ -7,8 +7,9 @@ Type=simple
 User=devanira-worker
 Group=devanira-worker
 WorkingDirectory=/srv/devanira/current
+Environment=PATH=/opt/devanira/node/bin:/usr/local/bin:/usr/bin:/bin
 EnvironmentFile=/etc/devanira/worker.env
-ExecStart=/usr/bin/node --import tsx lib/worker.ts
+ExecStart=/usr/bin/env node --import tsx lib/worker.ts
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=yes

@@ -7,10 +7,13 @@ Type=simple
 User=devanira-web
 Group=devanira-web
 WorkingDirectory=/srv/devanira/current
+# A private Node.js in /opt/devanira/node (coexist install) wins over the system one.
+Environment=PATH=/opt/devanira/node/bin:/usr/local/bin:/usr/bin:/bin
+Environment=DEVANIRA_PORT=3000
 EnvironmentFile=/etc/devanira/web.env
 Environment=NODE_ENV=production
 # Loopback only. nginx terminates TLS in front of it.
-ExecStart=/srv/devanira/current/node_modules/.bin/next start -H 127.0.0.1 -p 3000
+ExecStart=/srv/devanira/current/node_modules/.bin/next start -H 127.0.0.1 -p ${DEVANIRA_PORT}
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=yes

@@ -8,6 +8,8 @@ export const kinds = [
   "video",
   "website",
   "table",
+  "brief",
+  "recap",
 ] as const;
 export const request = z
   .object({
@@ -39,13 +41,22 @@ export const agent = z
     budget: z.literal(0),
   })
   .strict();
+export const repeats = ["once", "daily", "weekdays", "weekly"] as const;
+export const routines = ["brief", "recap"] as const;
+// A schedule runs either an approved agent version or a built-in, read-only routine.
 export const automation = z
   .object({
-    agent: id,
+    agent: id.optional(),
+    routine: z.enum(routines).optional(),
     when: z.iso.datetime(),
     zone: z.string().min(1).max(80),
+    repeat: z.enum(repeats).default("once"),
+    language: z.enum(["en", "id"]).default("en"),
   })
-  .strict();
+  .strict()
+  .refine((s) => !s.agent !== !s.routine, {
+    message: "Choose an agent or a routine",
+  });
 export const collections = {
   projects: project,
   memory,
@@ -83,6 +94,10 @@ export type Entry = {
     when?: string;
     zone?: string;
     run?: string;
+    routine?: string;
+    repeat?: string;
+    last?: string;
+    count?: number;
     example?: string[];
   } & Partial<z.infer<typeof agent>>;
 };
@@ -94,4 +109,15 @@ export type Snapshot = {
   agents: Entry[];
   automations: Entry[];
   usage: { spent: number; held: number; limit: number };
+  devices: { id: string; data: { label: string; endpoint: string } }[];
+  push?: string | null;
+  gateway?: {
+    open: boolean;
+    reasons: string[];
+    model: string;
+    maxOutput: number;
+    taskCap: number;
+    settlement: "reported" | "hold";
+    models: string[];
+  };
 };

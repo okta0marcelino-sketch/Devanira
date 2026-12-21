@@ -46,6 +46,83 @@ export const labels = {
     "AI is off until Kilatin prices and limits are verified. Try a local example in Auto.",
     "AI nonaktif hingga harga dan batas Kilatin diverifikasi. Coba contoh lokal dalam mode Otomatis.",
   ],
+  notifications: ["Notifications", "Notifikasi"],
+  recap: ["Weekly recap", "Rekap mingguan"],
+  recapAlt: [
+    "Weekly recap card with tasks finished, fox rank, streak and privacy receipt",
+    "Kartu rekap mingguan berisi tugas selesai, level rubah, streak, dan struk privasi",
+  ],
+  myWeek: ["My week, ready to share", "Mingguku, siap dibagikan"],
+  myWeekHint: [
+    "A story card with your streak, fox rank and privacy receipt. No task text.",
+    "Kartu story berisi streak, level rubah, dan struk privasi. Tanpa teks tugas.",
+  ],
+  streakDays: ["day streak", "hari beruntun"],
+  share: ["Share", "Bagikan"],
+  shareText: [
+    "My week with Devanira, the private AI that answers to me.",
+    "Mingguku bersama Devanira, AI pribadi yang patuh padaku.",
+  ],
+  pushAbout: [
+    "Get a notification when your daily brief is ready. It shows only counts, never your task text. Messages are encrypted for this device.",
+    "Dapatkan notifikasi saat ringkasan harian siap. Isinya hanya jumlah, tanpa teks tugas. Pesan dienkripsi untuk perangkat ini.",
+  ],
+  pushOff: [
+    "Notifications aren't set up on this server yet. The operator needs to add VAPID keys.",
+    "Notifikasi belum disiapkan di server ini. Operator perlu menambahkan kunci VAPID.",
+  ],
+  pushInstall: [
+    "On iPhone and iPad, tap Share, then Add to Home Screen. Open Devanira from the Home Screen to turn on notifications.",
+    "Di iPhone dan iPad, ketuk Bagikan lalu Tambah ke Layar Utama. Buka Devanira dari Layar Utama untuk menyalakan notifikasi.",
+  ],
+  pushUnsupported: [
+    "This browser can't receive notifications.",
+    "Browser ini tidak dapat menerima notifikasi.",
+  ],
+  pushOn: ["Turn on for this device", "Nyalakan di perangkat ini"],
+  pushDenied: [
+    "Notifications are blocked. Allow them in your browser or phone settings and try again.",
+    "Notifikasi diblokir. Izinkan di pengaturan browser atau ponsel, lalu coba lagi.",
+  ],
+  pushTest: [
+    "To test, tap Brief me now on Home. The notification arrives when the brief is done.",
+    "Untuk menguji, ketuk Ringkas sekarang di Beranda. Notifikasi datang saat ringkasan selesai.",
+  ],
+  deviceName: ["Device name", "Nama perangkat"],
+  aiOn: [
+    "AI is on: {model}, up to {cap} per task. Requests and attachments are sent to Kilatin. Memory is not. Economy stays on this host.",
+    "AI aktif: {model}, maksimal {cap} per tugas. Permintaan dan lampiran dikirim ke Kilatin, memori tidak. Mode Hemat tetap di server ini.",
+  ],
+  model: ["Answered by AI", "Dijawab AI"],
+  modelHold: [
+    "Answered by AI. The full reservation stays held until you reconcile it with your Kilatin invoice.",
+    "Dijawab AI. Cadangan biaya penuh ditahan sampai dicocokkan dengan tagihan Kilatin.",
+  ],
+  gateway_budget: [
+    "Not sent. The task or monthly budget can't cover the worst case for this request.",
+    "Tidak dikirim. Anggaran tugas atau bulanan tidak cukup untuk biaya terburuk permintaan ini.",
+  ],
+  gateway_price: [
+    "Not sent. The model price is missing or expired.",
+    "Tidak dikirim. Harga model tidak ada atau kedaluwarsa.",
+  ],
+  gateway_duplicate: [
+    "Not sent again. This call was already dispatched.",
+    "Tidak dikirim ulang. Panggilan ini sudah pernah dikirim.",
+  ],
+  gateway_unresolved: [
+    "Not resent automatically after an interruption. Check the result, then retry if needed.",
+    "Tidak dikirim ulang otomatis setelah gangguan. Periksa hasilnya, lalu coba lagi bila perlu.",
+  ],
+  gatewayError: [
+    "The AI request failed. Its reservation stays held. Retry to try again.",
+    "Permintaan AI gagal. Cadangannya tetap ditahan. Coba lagi bila perlu.",
+  ],
+  heldTask: ["reserved", "dicadangkan"],
+  perTask: ["Limit per AI task", "Batas per tugas AI"],
+  settlement: ["Settlement", "Penyelesaian biaya"],
+  settle_hold: ["Hold until reconciled", "Tahan sampai dicocokkan"],
+  settle_reported: ["Provider-reported usage", "Pemakaian dari penyedia"],
   content: [
     "Add some content after the colon.",
     "Tambahkan isi setelah tanda titik dua.",
@@ -151,6 +228,30 @@ export const labels = {
   video: ["Narrated video", "Video bernarasi"],
   website: ["Website", "Situs web"],
   table: ["Table", "Tabel"],
+  brief: ["Daily brief", "Ringkasan harian"],
+  today: ["Today", "Hari ini"],
+  briefNow: ["Brief me now", "Ringkas sekarang"],
+  needsYou: ["need your review", "perlu ditinjau"],
+  working: ["in progress", "sedang berjalan"],
+  doneToday: ["finished today", "selesai hari ini"],
+  allClear: [
+    "All clear. Set up a daily brief and Devanira will check in with you.",
+    "Semua beres. Atur ringkasan harian agar Devanira menyapa Anda setiap hari.",
+  ],
+  nextUp: ["Next", "Berikutnya"],
+  setupBrief: ["Schedule a daily brief", "Jadwalkan ringkasan harian"],
+  routine: ["Routine", "Rutinitas"],
+  repeat: ["Repeat", "Ulangi"],
+  once: ["Once", "Sekali"],
+  daily: ["Every day", "Setiap hari"],
+  weekdays: ["Weekdays", "Hari kerja"],
+  weekly: ["Every week", "Setiap minggu"],
+  runs: ["runs", "kali berjalan"],
+  latest: ["Latest result", "Hasil terakhir"],
+  routines: [
+    "Routines keep working while you're away. The daily brief reads only your own tasks, schedules, memory and budget. It has no network access and costs nothing.",
+    "Rutinitas tetap bekerja saat Anda pergi. Ringkasan harian hanya membaca tugas, jadwal, memori, dan anggaran Anda sendiri, tanpa jaringan dan tanpa biaya.",
+  ],
   creative: [
     "Use your own text. Separate the headline and footer with |. For video, enter one scene per line. Narration uses a local English voice.",
     "Gunakan teks milik Anda. Pisahkan judul dan keterangan dengan |. Untuk video, tulis satu adegan per baris. Narasi lokal dalam bahasa Inggris.",
@@ -169,7 +270,7 @@ export const labels = {
     "Satu alat lokal, tanpa jaringan, tanpa memori, anggaran $0. Aktivasi mengizinkan proses manual dan terjadwal.",
   ],
   run: ["Run", "Jalankan"],
-  schedule: ["Schedule once", "Jadwalkan sekali"],
+  schedule: ["Schedule", "Jadwalkan"],
   first: [
     "Activate an agent to schedule a run.",
     "Aktifkan agen untuk menjadwalkan proses.",

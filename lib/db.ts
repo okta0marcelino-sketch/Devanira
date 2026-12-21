@@ -45,6 +45,7 @@ export async function migrate() {
  ALTER TABLE ledger ADD COLUMN IF NOT EXISTS settled_month date;
  ALTER TABLE tasks ADD COLUMN IF NOT EXISTS cost_limit bigint CHECK(cost_limit BETWEEN 1 AND 5000000);
  CREATE INDEX IF NOT EXISTS monthly ON ledger(owner,month);
+ CREATE TABLE IF NOT EXISTS runtime(name text PRIMARY KEY, data jsonb NOT NULL, updated timestamptz NOT NULL DEFAULT now());
  `);
     })
     .catch((error) => {

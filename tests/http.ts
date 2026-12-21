@@ -130,8 +130,56 @@ assert.ok(run);
 assert.notEqual(run, collision.id);
 assert.equal((await call("tasks/" + run)).prompt, config.instructions);
 await call("automations/" + event.id, undefined, 200, "DELETE");
+const later = new Date(Date.now() + 86400000).toISOString();
+await call(
+  "automations",
+  { routine: "brief", agent: a.id, when: later, zone: "UTC" },
+  400,
+);
+await call(
+  "automations",
+  { routine: "brief", when: later, zone: "Mars/Base" },
+  400,
+);
+await call(
+  "automations",
+  { routine: "brief", when: later, zone: "UTC", repeat: "hourly" },
+  400,
+);
+const routine = await call(
+  "automations",
+  { routine: "brief", when: later, zone: "Asia/Jakarta", repeat: "weekly" },
+  201,
+);
+assert.equal(routine.data.repeat, "weekly");
+assert.equal(routine.data.approvedVersion, undefined);
+await call("automations/" + routine.id, undefined, 200, "DELETE");
 await call("agents/" + a.id, undefined, 200, "DELETE");
 assert.deepEqual(await call("models"), []);
+await call(
+  "devices",
+  {
+    endpoint: "https://evil.example/x",
+    keys: { p256dh: "A".repeat(87), auth: "B".repeat(22) },
+  },
+  400,
+);
+const phone = await call(
+  "devices",
+  {
+    endpoint: "https://fcm.googleapis.com/fcm/send/http-check",
+    keys: { p256dh: "A".repeat(87), auth: "B".repeat(22) },
+    label: "Test phone",
+  },
+  201,
+);
+const listed = await call("devices");
+assert.deepEqual(listed.find((d: { id: string }) => d.id === phone.id).data, {
+  label: "Test phone",
+  endpoint: "fcm.googleapis.com",
+});
+assert.ok(!JSON.stringify(await call("workspace")).includes("http-check"));
+await call("devices/" + phone.id, undefined, 200, "DELETE");
 console.log(
   "PASS origin, upload, schema, idempotency, SSE replay, download, tool scope, activation, one-time schedule",
 );

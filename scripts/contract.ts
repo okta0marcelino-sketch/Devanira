@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { z } from "zod";
 import { collections, request } from "../lib/contracts";
+import { anyDevice } from "../lib/push";
 const prefix = "/api/v1";
 const operations: Record<string, Record<string, unknown>> = {};
 function add(method: string, path: string, status = 200, body?: z.ZodType) {
@@ -51,6 +52,7 @@ for (const endpoint of [
   "artifacts",
   "artifacts/{id}",
   "models",
+  "gateway",
   "budget",
   "usage",
 ])
@@ -64,6 +66,9 @@ for (const [key, schema] of Object.entries(collections)) {
   add("post", key, 201, schema);
   add("delete", key + "/{id}");
 }
+add("get", "devices");
+add("post", "devices", 201, anyDevice);
+add("delete", "devices/{id}");
 add(
   "post",
   "agents/{id}/activate",

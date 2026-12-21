@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { migrate, type Tx } from "./db";
 import { classify, render, Unsupported } from "./skills";
+import { brief, briefLanguage } from "./brief";
+import { complete, GatewayClosed, settings } from "./gateway";
+import { notify, recapNotice, summary, type Message } from "./push";
+import { card, recapLanguage, stats } from "./recap";
+import { zoneOf } from "./brief";
 import { event, enqueue, Problem } from "./tasks";
 import type { Task } from "./contracts";
 const bounded = (name: string, fallback: number, min: number) => {
@@ -9,31 +14,75 @@ const bounded = (name: string, fallback: number, min: number) => {
 };
 export const retries = bounded("TASK_RETRIES", 2, 0);
 export const steps = bounded("TASK_STEPS", 8, 1);
+// The next occurrence keeps the owner's wall-clock time across DST changes
+// and skips occurrences missed while the worker was stopped.
+async function advance(q: Tx, owner: string, id: string, repeat: string) {
+  const [next] = await q`with s as (
+      select (data->>'when')::timestamptz as w, data->>'zone' as z from records
+      where owner=${owner} and collection='automations' and id=${id}),
+    c as (
+      select ((w at time zone z) + make_interval(days => d)) at time zone z as at, d, z
+      from s, generate_series(1, greatest(1, ceil(extract(epoch from now() - w) / 86400)::int + 8)) d)
+    select min(at) as next from c where at > now()
+      and (${repeat} <> 'weekdays' or extract(isodow from at at time zone z) between 1 and 5)
+      and (${repeat} <> 'weekly' or d % 7 = 0)`;
+  return next.next as Date;
+}
 async function schedules(q: Tx) {
-  const rows = await q`select s.id, s.owner, a.data as profile
-      from records s join records a on a.owner=s.owner and a.id::text=s.data->>'agent'
+  const rows =
+    await q`select s.id, s.owner, s.data as schedule, a.data as profile
+      from records s left join records a on a.owner=s.owner and a.collection='agents' and a.id::text=s.data->>'agent'
       where s.collection='automations' and not s.data?'run' and not s.data?'error'
-        and a.collection='agents' and a.data->>'active'='true'
-        and coalesce(s.data->>'approvedVersion',a.version::text)=a.version::text
         and (s.data->>'when')::timestamptz<=now()
-      order by s.created limit 1 for update of a,s skip locked`;
+        and (s.data?'routine' or (a.data->>'active'='true'
+          and coalesce(s.data->>'approvedVersion',a.version::text)=a.version::text))
+      order by (s.data->>'when')::timestamptz limit 1 for update of s skip locked`;
   for (const row of rows) {
-    // The schedule row lock and atomic run marker guarantee one dispatch.
+    // Lock the approved profile too, so a revision or deletion cannot race the dispatch.
+    if (
+      !row.schedule.routine &&
+      !(
+        await q`select id from records where owner=${row.owner} and collection='agents' and id=${row.schedule.agent} and data->>'active'='true' for update skip locked`
+      ).length
+    )
+      continue;
+    // The schedule row lock and atomic run marker guarantee one dispatch per occurrence.
     // A client submitting the public schedule ID must not reserve our request ID.
     let id: string;
     try {
-      id = await enqueue(q, row.owner, {
-        requestId: randomUUID(),
-        prompt: row.profile.instructions,
-        kind: row.profile.tool,
-      });
+      id = await enqueue(
+        q,
+        row.owner,
+        row.schedule.routine
+          ? {
+              requestId: randomUUID(),
+              prompt: {
+                brief: ["Daily brief", "Ringkasan harian"],
+                recap: ["Weekly recap", "Rekap mingguan"],
+              }[row.schedule.routine as "brief" | "recap"][
+                row.schedule.language === "id" ? 1 : 0
+              ],
+              kind: row.schedule.routine,
+            }
+          : {
+              requestId: randomUUID(),
+              prompt: row.profile.instructions,
+              kind: row.profile.tool,
+            },
+      );
     } catch (error) {
       if (!(error instanceof Problem)) throw error;
       await q`update records set data=data||'{"error":"invalid_input"}'::jsonb where owner=${row.owner} and collection='automations' and id=${row.id}`;
       await q`insert into audit(owner,subject,action) values(${row.owner},${row.id},'schedule_input_rejected')`;
       continue;
     }
-    await q`update records set data=data||jsonb_build_object('run',${id}::text) where owner=${row.owner} and collection='automations' and id=${row.id}`;
+    const repeat = row.schedule.repeat ?? "once";
+    if (repeat === "once")
+      await q`update records set data=data||jsonb_build_object('run',${id}::text) where owner=${row.owner} and collection='automations' and id=${row.id}`;
+    else {
+      const next = await advance(q, row.owner, row.id, repeat);
+      await q`update records set data=data||jsonb_build_object('last',${id}::text,'when',to_char(${next}::timestamptz at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),'count',coalesce((data->>'count')::int,0)+1) where owner=${row.owner} and collection='automations' and id=${row.id}`;
+    }
   }
 }
 export async function claim() {
@@ -95,11 +144,35 @@ export async function work() {
       await event(q, owner, id, state, detail);
       return true;
     });
+  let dispatched = false;
   try {
     const kind = task.kind === "auto" ? classify(prompt) : task.kind;
     if (steps < 4) throw new Unsupported("steps");
-    if (task.mode === "expert" || kind === "unknown")
-      throw new Unsupported("gateway");
+    if (task.mode === "expert" || kind === "unknown") {
+      // Economy never leaves the host. Other modes use the metered gateway when open.
+      if (task.mode === "economy" || !settings().open)
+        throw new Unsupported("gateway");
+      if (!(await record("running", "model"))) return true;
+      dispatched = true;
+      const out = await complete(
+        owner,
+        id,
+        lease,
+        task.attempt,
+        prompt,
+        attachment ?? null,
+        signal.signal,
+      );
+      if (!(await record("validating", "model"))) return true;
+      await record(
+        "completed",
+        out.settled ? "model" : "modelHold",
+        async (q) => {
+          await q`insert into files(owner,task,name,mime,body) values(${owner},${id},'answer.md','text/markdown',${Buffer.from(out.text + (out.truncated ? "\n\n…\n" : "\n"))})`;
+        },
+      );
+      return true;
+    }
     const memories =
       task.kind !== "auto"
         ? []
@@ -114,25 +187,69 @@ export async function work() {
       )
       .slice(0, 3);
     if (!(await record("running", kind))) return true;
-    const files = await render(
-      kind,
-      prompt,
-      attachment ?? null,
-      relevant,
-      signal.signal,
-    );
+    let recapMessage: Message | undefined;
+    const files =
+      kind === "recap"
+        ? await sql.begin(async (q) => {
+            const language = recapLanguage(prompt);
+            const zone = await zoneOf(q, owner, id);
+            const s = await stats(q, owner, id, zone);
+            const out = await card(s, language, zone);
+            recapMessage = recapNotice(s, language, id);
+            return [
+              { name: "recap.png", mime: "image/png", body: out.png },
+              {
+                name: "recap.md",
+                mime: "text/markdown",
+                body: Buffer.from(out.text),
+              },
+            ];
+          })
+        : kind === "brief"
+          ? [
+              {
+                name: "brief.md",
+                mime: "text/markdown",
+                body: Buffer.from(
+                  await sql.begin((q) =>
+                    brief(q, owner, id, project, briefLanguage(prompt)),
+                  ),
+                ),
+              },
+            ]
+          : await render(
+              kind,
+              prompt,
+              attachment ?? null,
+              relevant,
+              signal.signal,
+            );
     if (!(await record("validating", kind))) return true;
     if (
       !files.length ||
       files.some((f) => !f.body.length || f.body.length > 16000000)
     )
       throw Error("Invalid output");
-    await record("completed", kind, async (q) => {
+    let message: Message | undefined;
+    const done = await record("completed", kind, async (q) => {
       for (const f of files)
         await q`insert into files(owner,task,name,mime,body) values(${owner},${id},${f.name},${f.mime},${f.body})`;
+      if (kind === "brief")
+        message = await summary(q, owner, id, briefLanguage(prompt));
+      if (kind === "recap") message = recapMessage;
     });
+    // Delivery happens after the commit and can never undo or fail the task.
+    if (done && message) await notify(owner, message).catch(() => {});
   } catch (error) {
     if (error instanceof Unsupported) await record("blocked", error.message);
+    else if (error instanceof GatewayClosed)
+      await record("blocked", "gateway_" + error.message.split(",")[0]);
+    // A dispatched model call is never retried automatically: each attempt can spend.
+    else if (dispatched)
+      await record(
+        "failed",
+        signal.signal.aborted ? "timeout" : "gatewayError",
+      );
     else
       await record(
         task.attempt > retries ? "failed" : "queued",

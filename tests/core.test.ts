@@ -225,3 +225,559 @@ test("prior-month holds survive rollover and an approved task cap cannot be rais
   await transition(account, id, "cancel");
   await transition(account, another, "cancel");
 });
+test("recurring routines keep local wall-clock time across DST and dispatch once per occurrence", async () => {
+  const me = randomUUID();
+  // 09:00 in New York, two days before the 2026 November DST change, two days overdue.
+  const insert = async (data: object) =>
+    (
+      await sql`insert into records(owner,collection,data) values(${me},'automations',${sql.json(data)}) returning id`
+    )[0].id as string;
+  const daily = await insert({
+    routine: "brief",
+    when: new Date(Date.now() - 2 * 86400000 - 60000).toISOString(),
+    zone: "America/New_York",
+    repeat: "daily",
+    language: "en",
+  });
+  const results = await Promise.all([claim(), claim()]);
+  assert.equal(results.filter(Boolean).length, 1);
+  const [row] =
+    await sql`select data from records where owner=${me} and id=${daily}`;
+  assert.equal(row.data.count, 1);
+  assert.ok(row.data.last && !row.data.run);
+  // The missed occurrences are skipped, the next one is in the future and within a day.
+  const next = Date.parse(row.data.when);
+  assert.ok(next > Date.now() && next <= Date.now() + 86400000);
+  // Only one task was created for the overdue routine.
+  assert.equal(
+    (await sql`select id from tasks where owner=${me} and kind='brief'`).length,
+    1,
+  );
+  await sql`delete from records where owner=${me}`;
+  // Explicit DST check: 09:00 local on 31 Oct 2026 stays 09:00 after 1 Nov.
+  const [dst] =
+    await sql`select (((${"2026-10-31T13:00:00Z"}::timestamptz at time zone 'America/New_York') + make_interval(days => 2)) at time zone 'America/New_York') as at`;
+  assert.equal(new Date(dst.at).toISOString(), "2026-11-02T14:00:00.000Z");
+  // Weekday routines skip Saturday and Sunday.
+  const weekday = await insert({
+    routine: "brief",
+    when: new Date(Date.now() - 60000).toISOString(),
+    zone: "Asia/Jakarta",
+    repeat: "weekdays",
+  });
+  await claim();
+  const [w] =
+    await sql`select extract(isodow from (data->>'when')::timestamptz at time zone 'Asia/Jakarta') as dow from records where id=${weekday}`;
+  assert.ok(Number(w.dow) >= 1 && Number(w.dow) <= 5);
+  await sql`update tasks set state='cancelled',lease=null,deadline=null where owner=${me}`;
+});
+test("daily brief summarizes only the owner's workspace without network or cost", async () => {
+  const me = randomUUID();
+  const make = (prompt: string) =>
+    create(me, { prompt, requestId: randomUUID() });
+  const stuck = await make("Website: " + "x".repeat(120));
+  await sql`update tasks set state='blocked' where id=${stuck}`;
+  await sql`insert into records(owner,collection,data) values(${me},'memory',${sql.json({ note: "Team standup is at *10*", project: null })})`;
+  await create("intruder", {
+    prompt: "Checklist: secret plan",
+    requestId: randomUUID(),
+  });
+  const id = await create(me, {
+    prompt: "Brief me on today",
+    requestId: randomUUID(),
+  });
+  while (await work());
+  const [f] =
+    await sql`select f.body from files f join tasks t on t.id=f.task where t.id=${id}`;
+  const text = f.body.toString();
+  assert.match(text, /^# Daily brief/);
+  assert.match(
+    text,
+    /## Needs your attention\n\n- Website: x+… \(needs review\)/,
+  );
+  assert.match(text, /Team standup is at \\\*10\\\*/);
+  assert.match(text, /\$0\.00 spent/);
+  assert.doesNotMatch(text, /secret plan/);
+  const [usageRow] =
+    await sql`select count(*)::int as n from ledger where owner=${me}`;
+  assert.equal(usageRow.n, 0);
+  const local = await create(me, {
+    prompt: "Ringkasan harian",
+    requestId: randomUUID(),
+    kind: "brief",
+  });
+  while (await work());
+  const [g] = await sql`select body from files where task=${local}`;
+  assert.match(g.body.toString(), /^# Ringkasan harian/);
+});
+test("Kilatin gateway stays closed by default, reserves before every call and keeps ambiguous holds", async (t) => {
+  const keys = [
+    "KILATIN_ENABLED",
+    "KILATIN_API_KEY",
+    "KILATIN_PRICES",
+    "KILATIN_MODEL",
+    "KILATIN_SETTLE",
+    "KILATIN_TASK_CAP",
+  ];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  t.after(() => {
+    for (const k of keys)
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+  });
+  for (const k of keys) delete process.env[k];
+  const me = randomUUID();
+  const ledger = async (task: string) =>
+    (
+      await sql`select reserved, actual from ledger where owner=${me} and task=${task}`
+    ).map((r) => [
+      Number(r.reserved),
+      r.actual === null ? null : Number(r.actual),
+    ]);
+  const state = async (task: string) =>
+    (await sql`select state, detail from tasks where id=${task}`)[0];
+  let reply: (model: string) => Response = () =>
+    Response.json({ error: "unused" }, { status: 500 });
+  const seen: { model: string; max: number; held: number }[] = [];
+  const api = t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: string, opts: RequestInit) => {
+      assert.equal(url, "https://api.kilatin.store/v1/chat/completions");
+      assert.equal(opts.redirect, "error");
+      assert.equal(
+        new Headers(opts.headers).get("authorization"),
+        "Bearer sk-kilat-synthetic-fixture",
+      );
+      const body = JSON.parse(String(opts.body));
+      assert.equal(body.tools, undefined);
+      assert.equal(body.stream, false);
+      // The reservation must exist before the request leaves the host.
+      const [{ n }] =
+        await sql`select count(*)::int as n from ledger where owner=${me} and actual is null`;
+      seen.push({ model: body.model, max: body.max_tokens, held: n });
+      return reply(body.model);
+    },
+  );
+  const ask = async (prompt: string, mode = "auto") => {
+    const id = await create(me, { prompt, mode, requestId: randomUUID() });
+    while (await work());
+    return id;
+  };
+  // 1. Closed by default: no request, no ledger.
+  let id = await ask("Write a haiku about rain");
+  assert.deepEqual(await state(id), { state: "blocked", detail: "gateway" });
+  process.env.KILATIN_ENABLED = "1";
+  process.env.KILATIN_API_KEY = "sk-kilat-synthetic-fixture";
+  id = await ask("Write a haiku about rain");
+  assert.equal((await state(id)).detail, "gateway");
+  // Expired prices keep it closed.
+  process.env.KILATIN_PRICES = JSON.stringify({
+    "gpt-4o-mini": {
+      input: 300000,
+      output: 1200000,
+      validUntil: Date.now() - 1,
+    },
+  });
+  id = await ask("Write a haiku about rain");
+  assert.equal((await state(id)).detail, "gateway");
+  assert.equal(api.mock.callCount(), 0);
+  // 2. Open with synthetic prices. Default policy keeps the full hold.
+  process.env.KILATIN_PRICES = JSON.stringify({
+    "gpt-4o-mini": {
+      input: 300000,
+      output: 1200000,
+      validUntil: "2099-01-01T00:00:00Z",
+    },
+  });
+  reply = (model) =>
+    Response.json({
+      model,
+      choices: [
+        { message: { content: "Rain on the roof." }, finish_reason: "stop" },
+      ],
+      usage: { prompt_tokens: 40, completion_tokens: 8 },
+    });
+  id = await ask("Write a haiku about rain");
+  assert.deepEqual(await state(id), {
+    state: "completed",
+    detail: "modelHold",
+  });
+  const [held] = await ledger(id);
+  assert.ok(Number(held[0]) > 0 && held[1] === null);
+  assert.deepEqual(seen.at(-1), { model: "gpt-4o-mini", max: 1200, held: 1 });
+  const [answer] = await sql`select name, body from files where task=${id}`;
+  assert.equal(answer.name, "answer.md");
+  assert.equal(answer.body.toString(), "Rain on the roof.\n");
+  // Economy never calls the model.
+  id = await ask("Write a haiku about snow", "economy");
+  assert.equal((await state(id)).detail, "gateway");
+  // 3. Opted-in settlement from reported usage: 40 * 0.3 + 8 * 1.2 rounded up = 22 micro-USD.
+  process.env.KILATIN_SETTLE = "reported";
+  id = await ask("Explain tides", "expert");
+  assert.deepEqual(await state(id), { state: "completed", detail: "model" });
+  assert.equal((await ledger(id))[0][1], 22);
+  // 4. Model substitution keeps the hold.
+  reply = () =>
+    Response.json({
+      model: "gemini-flash",
+      choices: [{ message: { content: "Fallback." } }],
+      usage: { prompt_tokens: 1, completion_tokens: 1 },
+    });
+  id = await ask("Explain tides again", "expert");
+  assert.equal((await state(id)).detail, "modelHold");
+  assert.equal((await ledger(id))[0][1], null);
+  // 5. Provider errors fail once, keep the hold and are never retried automatically.
+  const before = api.mock.callCount();
+  reply = () => Response.json({ error: "busy" }, { status: 503 });
+  id = await ask("Explain the moon", "expert");
+  assert.deepEqual(await state(id), {
+    state: "failed",
+    detail: "gatewayError",
+  });
+  assert.equal(api.mock.callCount(), before + 1);
+  assert.equal((await ledger(id))[0][1], null);
+  // A manual retry gets a fresh call ID and a new reservation.
+  reply = (model) =>
+    Response.json({
+      model,
+      choices: [{ message: { content: "Moon." } }],
+      usage: { prompt_tokens: 10, completion_tokens: 2 },
+    });
+  await transition(me, id, "retry");
+  while (await work());
+  assert.equal((await state(id)).detail, "model");
+  assert.equal((await ledger(id)).length, 2);
+  // A crash after dispatch leaves a hold; the automatic re-claim is blocked, not resent.
+  reply = () => {
+    throw Error("simulated crash");
+  };
+  id = await create(me, {
+    prompt: "Explain eclipses",
+    mode: "expert",
+    requestId: randomUUID(),
+  });
+  const lease = await claim();
+  assert.equal(lease?.id, id);
+  const { complete } = await import("../lib/gateway");
+  await assert.rejects(
+    complete(
+      me,
+      id,
+      lease!.lease,
+      1,
+      "Explain eclipses",
+      null,
+      new AbortController().signal,
+    ),
+  );
+  await sql`update tasks set deadline=now()-interval '1 hour' where id=${id}`;
+  const calls = api.mock.callCount();
+  while (await work());
+  assert.deepEqual(await state(id), {
+    state: "blocked",
+    detail: "gateway_unresolved",
+  });
+  assert.equal(api.mock.callCount(), calls);
+  // 6. A task cap below the worst case blocks before any request.
+  process.env.KILATIN_TASK_CAP = "1";
+  id = await ask("Explain the sun", "expert");
+  assert.equal((await state(id)).detail, "gateway_budget");
+  assert.equal(api.mock.callCount(), calls);
+  assert.deepEqual(await ledger(id), []);
+  // The worker publishes only non-secret status; a stale report reads as closed.
+  const { publish, reported } = await import("../lib/gateway");
+  await publish();
+  const live = await reported();
+  assert.equal(live.open, true);
+  assert.ok(!JSON.stringify(live).includes("sk-kilat"));
+  await sql`update runtime set updated=now()-interval '3 minutes' where name='gateway'`;
+  assert.deepEqual((await reported()).reasons, ["worker"]);
+});
+test("daily brief push is encrypted, carries counts only, ignores unknown hosts and drops revoked devices", async (t) => {
+  const { createECDH, randomBytes } = await import("node:crypto");
+  const webpush = (await import("web-push")).default;
+  const ece = (await import("http_ece")).default;
+  const { device, notify } = await import("../lib/push");
+  const keys = ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT"];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  t.after(() => {
+    for (const k of keys)
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+  });
+  for (const k of keys) delete process.env[k];
+  const ecdh = createECDH("prime256v1");
+  ecdh.generateKeys();
+  const auth = randomBytes(16);
+  const sub = (endpoint: string) => ({
+    endpoint,
+    keys: {
+      p256dh: ecdh.getPublicKey().toString("base64url"),
+      auth: auth.toString("base64url"),
+    },
+    label: "Phone",
+  });
+  // Only HTTPS endpoints of known push services are accepted.
+  for (const bad of [
+    "http://fcm.googleapis.com/fcm/send/x",
+    "https://169.254.169.254/latest",
+    "https://fcm.googleapis.com.evil.example/x",
+    "https://fcm.googleapis.com:8443/x",
+    "https://user@web.push.apple.com/x",
+  ])
+    assert.equal(device.safeParse(sub(bad)).success, false, bad);
+  assert.ok(device.safeParse(sub("https://web.push.apple.com/QGx")).success);
+  const me = randomUUID();
+  const good = "https://fcm.googleapis.com/fcm/send/device-1";
+  const gone = "https://updates.push.services.mozilla.com/wpush/v2/gone";
+  await sql`insert into records(owner,collection,data) values(${me},'devices',${sql.json(sub(good))}),(${me},'devices',${sql.json(sub(gone))})`;
+  const posts: { url: string; headers: Headers; body: Buffer }[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, opts: RequestInit) => {
+    assert.equal(opts.redirect, "error");
+    posts.push({
+      url,
+      headers: new Headers(opts.headers),
+      body: Buffer.from(opts.body as Uint8Array),
+    });
+    return new Response(null, { status: url === gone ? 410 : 201 });
+  });
+  // Without VAPID keys nothing is sent.
+  assert.deepEqual(
+    await notify(me, { title: "x", body: "y", task: randomUUID() }),
+    {
+      sent: 0,
+      removed: 0,
+      failed: 0,
+    },
+  );
+  const v = webpush.generateVAPIDKeys();
+  process.env.VAPID_PUBLIC_KEY = v.publicKey;
+  process.env.VAPID_PRIVATE_KEY = v.privateKey;
+  process.env.VAPID_SUBJECT = "mailto:owner@example.invalid";
+  const stuck = await create(me, {
+    prompt: "Website: private launch plan",
+    requestId: randomUUID(),
+  });
+  await sql`update tasks set state='blocked' where id=${stuck}`;
+  const id = await create(me, {
+    prompt: "Ringkasan harian",
+    kind: "brief",
+    requestId: randomUUID(),
+  });
+  while (await work());
+  assert.equal(
+    (await sql`select state from tasks where id=${id}`)[0].state,
+    "completed",
+  );
+  assert.deepEqual(posts.map((p) => p.url).sort(), [good, gone].sort());
+  const post = posts.find((p) => p.url === good)!;
+  assert.equal(post.headers.get("content-encoding"), "aes128gcm");
+  assert.match(post.headers.get("authorization") ?? "", /^vapid t=.+, k=/);
+  assert.equal(post.headers.get("ttl"), "43200");
+  assert.ok(!post.body.toString("latin1").includes("Ringkasan"));
+  const payload = JSON.parse(
+    ece
+      .decrypt(post.body, {
+        version: "aes128gcm",
+        privateKey: ecdh,
+        authSecret: auth,
+      })
+      .toString(),
+  );
+  assert.deepEqual(payload, {
+    title: "Ringkasan harian siap",
+    body: "1 perlu ditinjau",
+    task: id,
+  });
+  assert.ok(!JSON.stringify(payload).includes("launch plan"));
+  // The revoked subscription is removed; the other stays.
+  const left =
+    await sql`select data->>'endpoint' as e from records where owner=${me} and collection='devices'`;
+  assert.deepEqual(
+    left.map((r) => r.e),
+    [good],
+  );
+  // A delivery failure never fails the brief.
+  t.mock.method(globalThis, "fetch", async () => {
+    throw Error("offline");
+  });
+  const again = await create(me, {
+    prompt: "Daily brief",
+    kind: "brief",
+    requestId: randomUUID(),
+  });
+  while (await work());
+  assert.equal(
+    (await sql`select state from tasks where id=${again}`)[0].state,
+    "completed",
+  );
+});
+test("native push signs a service-account token once, sends counts-only FCM messages and drops uninstalled apps", async (t) => {
+  const { generateKeyPairSync, createVerify } = await import("node:crypto");
+  const { nativeDevice, notify, fcmMessage } = await import("../lib/push");
+  const keys = [
+    "FCM_PROJECT_ID",
+    "FCM_CLIENT_EMAIL",
+    "FCM_PRIVATE_KEY",
+    "VAPID_PUBLIC_KEY",
+    "VAPID_PRIVATE_KEY",
+    "VAPID_SUBJECT",
+  ];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  t.after(() => {
+    for (const k of keys)
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+  });
+  for (const k of keys) delete process.env[k];
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+  });
+  const token = (n: string) => n + ":APA91b" + "x".repeat(140);
+  assert.equal(
+    nativeDevice.safeParse({
+      kind: "fcm",
+      token: "bad token!",
+      platform: "android",
+    }).success,
+    false,
+  );
+  assert.equal(
+    nativeDevice.safeParse({
+      kind: "fcm",
+      token: token("a"),
+      platform: "watchos",
+    }).success,
+    false,
+  );
+  const me = randomUUID();
+  await sql`insert into records(owner,collection,data) values
+    (${me},'devices',${sql.json({ kind: "fcm", token: token("phone"), platform: "android", label: "Pixel" })}),
+    (${me},'devices',${sql.json({ kind: "fcm", token: token("ipad"), platform: "ipados", label: "iPad" })}),
+    (${me},'devices',${sql.json({ kind: "fcm", token: token("gone"), platform: "ios", label: "Old" })})`;
+  const calls: { url: string; body: string; auth: string | null }[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, opts: RequestInit) => {
+    assert.equal(opts.redirect, "error");
+    const body = String(opts.body);
+    calls.push({
+      url,
+      body,
+      auth: new Headers(opts.headers).get("authorization"),
+    });
+    if (url === "https://oauth2.googleapis.com/token") {
+      const jwt = new URLSearchParams(body).get("assertion")!;
+      const [h, p, sig] = jwt.split(".");
+      assert.ok(
+        createVerify("RSA-SHA256")
+          .update(h + "." + p)
+          .verify(publicKey, sig, "base64url"),
+      );
+      const claims = JSON.parse(Buffer.from(p, "base64url").toString());
+      assert.equal(
+        claims.scope,
+        "https://www.googleapis.com/auth/firebase.messaging",
+      );
+      assert.equal(claims.iss, "devanira@demo-project.iam.gserviceaccount.com");
+      return Response.json({
+        access_token: "ya29.synthetic-access",
+        expires_in: 3599,
+      });
+    }
+    const message = JSON.parse(body).message;
+    if (message.token.startsWith("gone:"))
+      return Response.json(
+        {
+          error: {
+            status: "NOT_FOUND",
+            details: [{ errorCode: "UNREGISTERED" }],
+          },
+        },
+        { status: 404 },
+      );
+    return Response.json({ name: "projects/demo-project/messages/1" });
+  });
+  const msg = {
+    title: "Your daily brief is ready",
+    body: "2 need review",
+    task: randomUUID(),
+  };
+  // Without Firebase credentials native devices are skipped, not removed.
+  assert.deepEqual(await notify(me, msg), { sent: 0, removed: 0, failed: 0 });
+  assert.equal(calls.length, 0);
+  process.env.FCM_PROJECT_ID = "demo-project";
+  process.env.FCM_CLIENT_EMAIL =
+    "devanira@demo-project.iam.gserviceaccount.com";
+  process.env.FCM_PRIVATE_KEY = privateKey
+    .export({ type: "pkcs8", format: "pem" })
+    .toString()
+    .replaceAll("\n", "\\n");
+  assert.deepEqual(await notify(me, msg), { sent: 2, removed: 1, failed: 0 });
+  assert.deepEqual(await notify(me, msg), { sent: 2, removed: 0, failed: 0 });
+  // One OAuth exchange serves every send while the token is valid.
+  assert.equal(calls.filter((c) => c.url.includes("oauth2")).length, 1);
+  const sends = calls.filter((c) => c.url.includes("messages:send"));
+  assert.ok(
+    sends.every(
+      (c) =>
+        c.url ===
+        "https://fcm.googleapis.com/v1/projects/demo-project/messages:send",
+    ),
+  );
+  assert.ok(sends.every((c) => c.auth === "Bearer ya29.synthetic-access"));
+  const sample = fcmMessage("t", msg).message;
+  assert.deepEqual(sample.notification, { title: msg.title, body: msg.body });
+  assert.deepEqual(sample.data, { task: msg.task, kind: "brief" });
+  assert.equal(sample.apns.payload.aps["thread-id"], "brief");
+  assert.equal(sample.android.collapse_key, "brief");
+  const left =
+    await sql`select data->>'label' as l from records where owner=${me} and collection='devices' order by l`;
+  assert.deepEqual(left.map((r) => r.l).sort(), ["Pixel", "iPad"]);
+});
+test("weekly recap card counts streaks in the owner's zone, ranks the fox and never prints task text", async () => {
+  const sharp = (await import("sharp")).default;
+  const { stats, rank } = await import("../lib/recap");
+  const me = randomUUID();
+  const done = async (prompt: string, daysAgo: number, kind = "checklist") => {
+    const id = await create(me, { prompt, kind, requestId: randomUUID() });
+    await sql`update tasks set state='completed', created=now()-make_interval(days => ${daysAgo}) where id=${id}`;
+    return id;
+  };
+  // Finished today, yesterday and two days ago, then a gap, then an old one.
+  await done("Checklist: secret merger plan", 0);
+  await done("Checklist: b", 1);
+  await done("Poster: c | d", 2, "poster");
+  await done("Checklist: e", 5);
+  await done("Checklist: f", 30);
+  const id = await create(me, {
+    prompt: "Rekap mingguan",
+    requestId: randomUUID(),
+  });
+  while (await work());
+  const [task] = await sql`select state, detail from tasks where id=${id}`;
+  assert.deepEqual(task, { state: "completed", detail: "recap" });
+  const files =
+    await sql`select name, mime, body from files where task=${id} order by name`;
+  assert.deepEqual(
+    files.map((f) => f.name),
+    ["recap.md", "recap.png"],
+  );
+  const meta = await sharp(files[1].body).metadata();
+  assert.deepEqual([meta.width, meta.height], [1080, 1920]);
+  const text = files[0].body.toString();
+  assert.match(text, /^# Mingguku bersama Devanira/);
+  assert.match(text, /- 4 tugas selesai · Rubah Penjelajah/);
+  assert.match(text, /- 3 hari beruntun/);
+  assert.match(text, /- Daftar tugas: 3\n- Poster: 1/);
+  assert.match(text, /Memori dibagikan ke AI: 0/);
+  assert.doesNotMatch(text, /secret merger/);
+  // A streak survives an empty today but not an empty yesterday.
+  const s = await sql.begin((q) => stats(q, me, randomUUID(), "UTC"));
+  assert.equal(s.streak, 3);
+  await sql`update tasks set created=created-interval '2 days' where owner=${me}`;
+  assert.equal(
+    (await sql.begin((q) => stats(q, me, randomUUID(), "UTC"))).streak,
+    0,
+  );
+  assert.deepEqual([0, 1, 4, 5, 14, 15].map(rank), [0, 1, 1, 2, 2, 3]);
+});

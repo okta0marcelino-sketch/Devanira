@@ -6,6 +6,8 @@ import { id, collections } from "../../../../lib/contracts";
 import { create, Problem, snapshot, transition } from "../../../../lib/tasks";
 import { usage } from "../../../../lib/budget";
 import { saveProfile } from "../../../../lib/agents";
+import { reported } from "../../../../lib/gateway";
+import { anyDevice, publicKey } from "../../../../lib/push";
 export const dynamic = "force-dynamic";
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, {
@@ -66,10 +68,16 @@ async function route(
     const sql = await migrate();
     if (get && !key) {
       if (resource === "workspace")
-        return json({ ...(await snapshot(owner)), local });
+        return json({
+          ...(await snapshot(owner)),
+          local,
+          gateway: await reported(),
+          push: publicKey(),
+        });
       if (resource === "budget" || resource === "usage")
         return json(await usage(owner));
-      if (resource === "models") return json([]);
+      if (resource === "models") return json((await reported()).models);
+      if (resource === "gateway") return json(await reported());
       if (
         [
           "tasks",
@@ -78,6 +86,7 @@ async function route(
           "automations",
           "projects",
           "memory",
+          "devices",
         ].includes(resource)
       )
         return json(
@@ -165,6 +174,9 @@ async function route(
             await sql`select seq,state,detail,created from events where owner=${owner} and task=${key} order by seq`,
           files:
             await sql`select id,task,name,mime,created from files where owner=${owner} and task=${key}`,
+          cost: (
+            await sql`select coalesce(sum(actual),0)::int as spent, coalesce(sum(reserved) filter(where actual is null),0)::int as held from ledger where owner=${owner} and task=${key}`
+          )[0],
         });
       }
     }
@@ -187,6 +199,28 @@ async function route(
         },
       });
     }
+    if (resource === "devices" && post && !key) {
+      const sub = anyDevice.parse(await body(req));
+      const unique = "kind" in sub ? sub.token : sub.endpoint;
+      const entry = await sql.begin(async (q) => {
+        // One record per browser subscription; resubscribing replaces it.
+        await q`delete from records where owner=${owner} and collection='devices' and (data->>'endpoint'=${unique} or data->>'token'=${unique})`;
+        const [count] =
+          await q`select count(*)::int as n from records where owner=${owner} and collection='devices'`;
+        if (count.n >= 20) throw new Problem("Too many devices", 409);
+        const [row] =
+          await q`insert into records(owner,collection,data) values(${owner},'devices',${q.json(sub)}) returning id,version`;
+        await q`insert into audit(owner,subject,action) values(${owner},${row.id},'push_subscribe')`;
+        return row;
+      });
+      return json({ ...entry, data: { label: sub.label } }, 201);
+    }
+    if (resource === "devices" && key && req.method === "DELETE") {
+      const rows =
+        await sql`delete from records where owner=${owner} and collection='devices' and id=${key} returning id`;
+      if (!rows.length) throw new Problem("Not found", 404);
+      return json({ ok: true });
+    }
     if (resource === "agents" && post && (!key || action === "versions")) {
       return json(await saveProfile(owner, await body(req), key), 201);
     }
@@ -203,17 +237,26 @@ async function route(
           ).length
         )
           throw new Problem("Unknown project");
-        if ("agent" in input) {
+        if (resource === "automations") {
           const schedule = collections.automations.parse(input);
           new Intl.DateTimeFormat("en", { timeZone: schedule.zone });
+          if (Date.parse(schedule.when) <= Date.now())
+            throw new Problem("Choose a future time");
           return await sql.begin(async (q) => {
-            const [approved] =
-              await q`select version from records where owner=${owner} and collection='agents' and id=${schedule.agent} and data->>'active'='true' for update`;
-            if (!approved || Date.parse(schedule.when) <= Date.now())
-              throw new Problem("Choose an active agent and future time");
+            let approved: number | undefined;
+            if (schedule.agent) {
+              const [profile] =
+                await q`select version from records where owner=${owner} and collection='agents' and id=${schedule.agent} and data->>'active'='true' for update`;
+              if (!profile) throw new Problem("Choose an active agent");
+              approved = profile.version;
+            }
+            const data = {
+              ...schedule,
+              ...(approved === undefined ? {} : { approvedVersion: approved }),
+            };
             const [entry] =
-              await q`insert into records(owner,collection,data) values(${owner},'automations',${q.json({ ...schedule, approvedVersion: approved.version })}) returning id,data,version`;
-            await q`insert into audit(owner,subject,action) values(${owner},${entry.id},'schedule_once')`;
+              await q`insert into records(owner,collection,data) values(${owner},'automations',${q.json(data)}) returning id,data,version`;
+            await q`insert into audit(owner,subject,action) values(${owner},${entry.id},${schedule.repeat === "once" ? "schedule_once" : "schedule_" + schedule.repeat})`;
             return json(entry, 201);
           });
         }

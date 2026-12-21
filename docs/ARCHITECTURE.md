@@ -5,7 +5,7 @@ A private, single-owner installation starts with a Next.js App Router shell and 
 ## Execution
 
 1. Validate bounded text and request IDs. Duplicate keys must match the entire request. Prompt and workspace content are data. No tool runs a prompt as code.
-2. The local dispatcher matches a small set of document and media intents or honors an explicit tool. Unknown and Expert requests enter a visible blocked state. This is limited deterministic intent matching. No autonomous Hermes work is currently enabled.
+2. The local dispatcher matches a small set of document and media intents or honors an explicit tool. Unknown and Expert requests go to the metered Kilatin gateway when the owner has opened it (see COST-REPORT.md). Otherwise they enter a visible blocked state. Economy never leaves the host. No autonomous Hermes work is enabled.
 3. The worker checks task state and lease before each milestone. Only relevant personal and same-project snippets appear in highlights and checklists. User-created tools cannot read memory when invoked as scheduled jobs (see limitations). No embedding or training job runs.
 4. Local tools produce Markdown, simple CSV, HTML, SVG and PNG, or a 720p English film from local text slides, Flite narration, SRT, and storyboard. FFmpeg receives fixed argv in an isolated temporary directory. FFprobe checks duration, dimensions and audio. Review rights and caption timing manually before distribution.
 5. The same transaction commits files and completion. Lease expiry replays deterministic work from its inputs. Pause and cancellation invalidate the current lease. Interrupted encodes are signaled. Remote side effects remain disabled. Events contain milestone categories only.
@@ -13,6 +13,10 @@ A private, single-owner installation starts with a Next.js App Router shell and 
 ## Agent versions and schedules
 
 Each profile can invoke one fixed local transformation with no memory and a zero budget. Saving a revision exercises the test input and the proposed instructions. The API requires both renders to produce the same set of nonempty filenames. The server serializes revisions per family. A revision receives a separate ID and requires explicit activation against that version. A one-time schedule stores the approved ID and version. The worker locks the matching schedule and approved profile while creating its task. Deleting a profile revokes its pending schedules. Already dispatched tasks need separate cancellation.
+
+## Routines and daily brief
+
+A schedule runs either an approved agent version or the built-in brief routine. It repeats once, daily, on weekdays or weekly. The worker locks the schedule row, creates one task and moves the next run in the same transaction. The next time keeps the local wall-clock time of the schedule's IANA zone, so DST changes do not shift it. Missed occurrences are skipped. The brief reads only the owner's tasks, schedules, personal memory and ledger. It escapes owner text for Markdown, has no network path and uses no budget. Deleting a schedule stops future runs.
 
 ## Clients
 

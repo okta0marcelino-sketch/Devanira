@@ -34,6 +34,38 @@ python3 tests/apple.py
 
 On a remote installation remove DEVANIRA_LOCAL, define APP_ORIGIN as the exact HTTPS origin, provision OWNER_KEY from at least 32 random bytes in a secret store and protect the reverse proxy against spoofed Host and forwarded headers. Bind Next to loopback behind TLS. Disable proxy buffering for SSE, allow a 90 second stream idle timeout and enforce login rate limits. Enforce request body limits at both layers. Do not expose dev mode. Keep remote access private until session and permission reviews are complete.
 
+## Enabling AI
+
+The Kilatin gateway is closed by default. Follow the activation checklist in [COST-REPORT.md](COST-REPORT.md#activation-checklist). Its variables are listed in .env.example and belong in the worker environment. Keep KILATIN_API_KEY out of the web process. The worker publishes its non-secret gateway status to PostgreSQL every 30 seconds. The web app shows the gateway as closed when that report is older than two minutes.
+
+## Phone notifications
+
+Daily brief notifications use Web Push from the installed web app. No Firebase project is needed.
+
+1. Run npm run push:keys. Put VAPID_PUBLIC_KEY and VAPID_SUBJECT in both the web and worker environments. Put VAPID_PRIVATE_KEY in the worker environment only. Rotating the keys invalidates every subscription.
+2. Allow worker egress on port 443 to the push services in use: fcm.googleapis.com (Chrome and Android), web.push.apple.com (Safari and iPhone), updates.push.services.mozilla.com (Firefox) and *.notify.windows.com (Edge). The worker refuses any other endpoint.
+3. On Android, open Devanira in Chrome, install it, then go to Settings › Notifications › Turn on for this device. On iPhone or iPad (iOS 16.4 or later), tap Share › Add to Home Screen, open Devanira from the Home Screen and turn notifications on there.
+4. Tap Brief me now on Home to test. Every completed brief, scheduled or manual, notifies each registered device.
+
+## Native push for the Flutter app
+
+The native app uses Firebase Cloud Messaging for Android phones and tablets. FCM relays to APNs for iPhone and iPad. Wear OS watches mirror notifications from the paired Android phone. Apple Watch mirrors them from the paired iPhone when the phone is locked. The SwiftUI source in watch/ adds a long-look view for the BRIEF and RECAP categories.
+
+1. Create a Firebase project and add an Android app (com.letsngoffice.devanira) and an iOS app with the same bundle ID. In Apple Developer, create an APNs authentication key and upload it in the Firebase Cloud Messaging settings.
+2. In Google Cloud, create a service account with the Firebase Cloud Messaging API Admin role and a JSON key. In the worker environment set FCM_PROJECT_ID, FCM_CLIENT_EMAIL and FCM_PRIVATE_KEY. Escape newlines in the key as \n. The web process does not need them. Allow worker egress to oauth2.googleapis.com and fcm.googleapis.com.
+3. Build the app with the public Firebase client settings. No google-services.json or GoogleService-Info.plist is committed.
+
+```bash
+cd mobile
+flutter build apk --release \
+  --dart-define=FIREBASE_API_KEY=... --dart-define=FIREBASE_PROJECT_ID=... \
+  --dart-define=FIREBASE_SENDER_ID=... --dart-define=FIREBASE_ANDROID_APP_ID=... \
+  --dart-define=FIREBASE_IOS_APP_ID=...
+```
+
+4. In Xcode, enable Push Notifications and Background Modes › Remote notifications for the Runner target, matching the entitlements in ios/Runner. Without these flags the app runs normally and shows that notifications are off.
+5. In the app, connect to the workspace, then go to Settings › Turn on notifications. Tap My week or schedule a routine to test.
+
 ## Service boundaries
 
 The example systemd unit in ops/ is for review. It assumes a local Postgres Unix socket and a trusted service account. Adjust the verified Node path and filesystem ownership on staging. Put PGHOST, PGDATABASE and PGUSER in worker.env and use peer authentication. No browser signing key, provider token, SSH credential, container socket or ambient network route belongs there. Run a separate unprivileged web identity. Split schema migration from runtime permissions and add database role restrictions before deployment. Run systemd-analyze verify and test a real render in the sandbox. Start with one job. Benchmark CPU, RSS, temp space and swap under representative load before increasing limits.

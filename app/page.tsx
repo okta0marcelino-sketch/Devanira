@@ -37,6 +37,10 @@ import {
   Plus,
   TriangleAlert,
   Info,
+  Sparkles,
+  Bell,
+  Flame,
+  Share2,
 } from "lucide-react";
 import type { Entry, FileInfo, Snapshot, Task } from "../lib/contracts";
 import { labels, examples } from "./strings";
@@ -58,6 +62,7 @@ const url = "/api/v1/";
 type Detail = Task & {
   events: { seq: string; state: string; detail: string; created: string }[];
   files: FileInfo[];
+  cost?: { spent: number; held: number };
 };
 async function api(
   path: string,
@@ -475,7 +480,8 @@ export default function Workspace() {
           </div>
         </div>
         {recording && <p role="status">{t("listen")}</p>}
-        {mode === "expert" && <p>{t("gateway")}</p>}
+        {(mode === "expert" ||
+          (store?.gateway?.open && mode !== "economy")) && <p>{aiNote()}</p>}
         {project && (
           <button className="chip" onClick={() => setProject("")}>
             <FolderClosed />
@@ -483,6 +489,7 @@ export default function Workspace() {
             <X />
           </button>
         )}
+        {store && today(store)}
         <div className="suggest">
           <div className="subhead">
             {t("examples")}
@@ -516,6 +523,239 @@ export default function Workspace() {
       </section>
     );
   }
+  function notifications(data: Snapshot) {
+    const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/.test(ua);
+    const supported =
+      typeof window !== "undefined" &&
+      "serviceWorker" in navigator &&
+      "PushManager" in window &&
+      "Notification" in window;
+    const installed =
+      typeof window !== "undefined" &&
+      matchMedia("(display-mode: standalone)").matches;
+    async function enable(label: string) {
+      if ((await Notification.requestPermission()) !== "granted")
+        throw Error("pushDenied");
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+      const raw = atob(data.push!.replace(/-/g, "+").replace(/_/g, "/"));
+      const key = Uint8Array.from(raw, (c) => c.charCodeAt(0));
+      const sub =
+        (await reg.pushManager.getSubscription()) ??
+        (await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: key,
+        }));
+      const { endpoint, keys } = sub.toJSON();
+      await api("devices", { endpoint, keys, label });
+      await refresh();
+    }
+    return (
+      <>
+        <p>{t("pushAbout")}</p>
+        {!data.push ? (
+          <p>{t("pushOff")}</p>
+        ) : !supported ? (
+          <p>{t(ios && !installed ? "pushInstall" : "pushUnsupported")}</p>
+        ) : (
+          <form
+            onSubmit={submit((f) =>
+              perform(() => enable(String(f.get("label")))),
+            )}
+          >
+            <label>
+              {t("deviceName")}
+              <input
+                name="label"
+                required
+                maxLength={60}
+                defaultValue={
+                  ios ? "iPhone" : /Android/.test(ua) ? "Android" : "Desktop"
+                }
+              />
+            </label>
+            <button className="primary" disabled={busy}>
+              <Bell />
+              {t("pushOn")}
+            </button>
+          </form>
+        )}
+        {data.devices?.map((e) => (
+          <div key={e.id} className="row">
+            <span>
+              {e.data.label}
+              <small>{e.data.endpoint}</small>
+            </span>
+            {button("delete", <Trash2 />, () => {
+              if (confirm(t("confirm")))
+                perform(async () => {
+                  await api("devices/" + e.id, {}, "DELETE");
+                  await refresh();
+                });
+            })}
+          </div>
+        ))}
+        {data.devices?.length > 0 && <p>{t("pushTest")}</p>}
+      </>
+    );
+  }
+  function aiNote() {
+    const g = store?.gateway;
+    return g?.open
+      ? t("aiOn").replace("{model}", g.model).replace("{cap}", money(g.taskCap))
+      : t("gateway");
+  }
+  function today(data: Snapshot) {
+    const isBrief = (r: Task) =>
+      ["brief", "recap"].includes(r.kind) ||
+      ["brief", "recap"].includes(r.detail);
+    // Consecutive local days with at least one finished task. Today may still be empty.
+    const days = new Set(
+      data.tasks
+        .filter((r) => r.state === "completed" && !isBrief(r))
+        .map((r) => new Date(r.created).toDateString()),
+    );
+    const cursor = new Date();
+    if (!days.has(cursor.toDateString())) cursor.setDate(cursor.getDate() - 1);
+    let streak = 0;
+    while (days.has(cursor.toDateString())) {
+      streak++;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    const count = (states: string[]) =>
+      data.tasks.filter((r) => states.includes(r.state) && !isBrief(r)).length;
+    const review = count(["blocked", "failed", "paused"]);
+    const working = count(["queued", "planning", "running", "validating"]);
+    const finished = data.tasks.filter(
+      (r) =>
+        r.state === "completed" &&
+        !isBrief(r) &&
+        Date.now() - Date.parse(r.created) < 86400000,
+    ).length;
+    const next = data.automations
+      .filter((e) => !e.data.run && !e.data.error && e.data.when)
+      .sort((a, b) => Date.parse(a.data.when!) - Date.parse(b.data.when!))[0];
+    const routine = data.automations.some((e) => e.data.routine === "brief");
+    const latest = data.tasks.find(
+      (r) =>
+        (r.kind === "brief" || r.detail === "brief") && r.state === "completed",
+    );
+    return (
+      <section className="today" aria-labelledby="today">
+        <div className="subhead">
+          <span id="today">{t("today")}</span>
+          <button
+            className="link"
+            disabled={busy}
+            onClick={() => send(t("brief"), "brief", true)}
+          >
+            <Sparkles />
+            {t("briefNow")}
+          </button>
+        </div>
+        <button
+          className="recap"
+          disabled={busy}
+          onClick={() => send(t("recap"), "recap", true)}
+        >
+          <span className="tile c1">
+            <Share2 />
+          </span>
+          <span>
+            {t("myWeek")}
+            <small>{t("myWeekHint")}</small>
+          </span>
+          <ArrowUpRight />
+        </button>
+        {review + working + finished + streak ? (
+          <div className="stats">
+            {streak > 0 && (
+              <span className="stat streak">
+                <Flame aria-hidden />
+                <strong>{streak}</strong>
+                {t("streakDays")}
+              </span>
+            )}
+            {review > 0 && (
+              <button className="stat attention" onClick={() => go("tasks")}>
+                <strong>{review}</strong>
+                {t("needsYou")}
+              </button>
+            )}
+            {working > 0 && (
+              <button className="stat" onClick={() => go("tasks")}>
+                <strong>{working}</strong>
+                {t("working")}
+              </button>
+            )}
+            {finished > 0 && (
+              <button className="stat" onClick={() => go("files")}>
+                <strong>{finished}</strong>
+                {t("doneToday")}
+              </button>
+            )}
+          </div>
+        ) : (
+          !routine && <p>{t("allClear")}</p>
+        )}
+        <div className="actions">
+          {next && (
+            <button className="row" onClick={() => go("automations")}>
+              <Clock3 />
+              <span>
+                {t("nextUp")} ·{" "}
+                {next.data.routine
+                  ? t(next.data.routine)
+                  : data.agents.find((a) => a.id === next.data.agent)?.data
+                      .name}
+                <small>
+                  {date(next.data.when!)} · {t(next.data.repeat ?? "once")}
+                </small>
+              </span>
+            </button>
+          )}
+          {latest && (
+            <button className="row" onClick={() => go("tasks/" + latest.id)}>
+              <FileText />
+              <span>
+                {t("latest")}
+                <small>{date(latest.created)}</small>
+              </span>
+              <ArrowUpRight />
+            </button>
+          )}
+          {!routine && (
+            <button className="secondary" onClick={() => go("automations")}>
+              <Plus />
+              {t("setupBrief")}
+            </button>
+          )}
+        </div>
+      </section>
+    );
+  }
+  // Opens the phone's share sheet (Instagram, WhatsApp, TikTok…) with the file
+  // itself. Browsers without file sharing fall back to a download.
+  function share(f: FileInfo) {
+    perform(async () => {
+      const blob = await (await fetch(url + "artifacts/" + f.id)).blob();
+      const file = new File([blob], f.name, { type: f.mime });
+      if (navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], text: t("shareText") });
+        } catch (e) {
+          if (!(e instanceof DOMException && e.name === "AbortError")) throw e;
+        }
+        return;
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = f.name;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+  }
   function files(list: FileInfo[], preview = false) {
     return list.map((f) => (
       <div className="file" key={f.id}>
@@ -523,7 +763,7 @@ export default function Workspace() {
           <img
             className="preview"
             src={url + "artifacts/" + f.id + "?preview"}
-            alt={t("poster")}
+            alt={t(f.name === "recap.png" ? "recapAlt" : "poster")}
           />
         )}
         {preview && f.mime === "video/mp4" && (
@@ -541,6 +781,12 @@ export default function Workspace() {
           </span>
           <Download />
         </a>
+        {preview && ["image/png", "video/mp4"].includes(f.mime) && (
+          <button className="secondary share" onClick={() => share(f)}>
+            <Share2 />
+            {t("share")}
+          </button>
+        )}
       </div>
     ));
   }
@@ -642,7 +888,10 @@ export default function Workspace() {
           ))}
         </ol>
         <p>
-          {t("cost")} · {money(0)}
+          {t("cost")} · {money(task.cost?.spent ?? 0)}
+          {task.cost?.held
+            ? " · " + money(task.cost.held) + " " + t("heldTask")
+            : ""}
         </p>
       </>
     );
@@ -831,62 +1080,100 @@ export default function Workspace() {
             ))}
           </>
         );
-      case "automations":
+      case "automations": {
+        const morning = new Date();
+        morning.setDate(morning.getDate() + 1);
+        morning.setHours(7, 30, 0, 0);
+        const local = new Date(
+          morning.getTime() - morning.getTimezoneOffset() * 60000,
+        )
+          .toISOString()
+          .slice(0, 16);
         return (
           <>
-            {active.length ? (
-              <form
-                onSubmit={submit((f) =>
-                  mutate("automations", {
-                    agent: f.get("agent"),
-                    when: new Date(String(f.get("when"))).toISOString(),
-                    zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-                  }),
-                )}
-              >
-                <label>
+            <p>{t("routines")}</p>
+            <form
+              onSubmit={submit((f) => {
+                const source = String(f.get("source"));
+                mutate("automations", {
+                  ...(source === "brief" || source === "recap"
+                    ? { routine: source }
+                    : { agent: source }),
+                  when: new Date(String(f.get("when"))).toISOString(),
+                  zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                  repeat: f.get("repeat"),
+                  language: lang ? "id" : "en",
+                });
+              })}
+            >
+              <label>
+                {t("routine")}
+                <select name="source">
+                  <option value="brief">{t("brief")}</option>
+                  <option value="recap">{t("recap")}</option>
+                  {active.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.data.name} · v{e.version}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t("repeat")}
+                <select name="repeat" defaultValue="daily">
+                  {["once", "daily", "weekdays", "weekly"].map((k) => (
+                    <option key={k} value={k}>
+                      {t(k)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {Intl.DateTimeFormat().resolvedOptions().timeZone}
+                <input
+                  required
+                  type="datetime-local"
+                  name="when"
+                  defaultValue={local}
+                />
+              </label>
+              <button className="primary">{t("schedule")}</button>
+            </form>
+            {!active.length && (
+              <p>
+                {t("first")}{" "}
+                <button className="link" onClick={() => go("agents")}>
                   {t("agents")}
-                  <select name="agent">
-                    {active.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.data.name} · v{e.version}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  {Intl.DateTimeFormat().resolvedOptions().timeZone}
-                  <input required type="datetime-local" name="when" />
-                </label>
-                <button className="primary">{t("schedule")}</button>
-              </form>
-            ) : (
-              <>
-                <p>{t("first")}</p>
-                <button className="primary" onClick={() => go("agents")}>
-                  {t("agents")}
+                  <ArrowUpRight />
                 </button>
-              </>
+              </p>
             )}
             {data.automations.map((e) => (
               <div className="row" key={e.id}>
                 <span>
-                  {data.agents.find((a) => a.id === e.data.agent)?.data.name}
-                  <small>{date(e.data.when!)}</small>
+                  {e.data.routine
+                    ? t(e.data.routine)
+                    : data.agents.find((a) => a.id === e.data.agent)?.data.name}
+                  <small>
+                    {t(e.data.repeat ?? "once")} · {date(e.data.when!)}
+                    {e.data.count ? " · " + e.data.count + " " + t("runs") : ""}
+                  </small>
                   {e.data.error && <strong role="alert">{t("failed")}</strong>}
                 </span>
-                {e.data.run ? (
-                  <button onClick={() => go("tasks/" + e.data.run)}>
+                {(e.data.run || e.data.last) && (
+                  <button
+                    onClick={() => go("tasks/" + (e.data.run || e.data.last))}
+                  >
                     {t("tasks")}
                     <ArrowUpRight />
                   </button>
-                ) : (
-                  remove("automations", e)
                 )}
+                {!e.data.run && remove("automations", e)}
               </div>
             ))}
           </>
         );
+      }
       case "usage": {
         const used = data.usage.held + data.usage.spent;
         const fraction = used / data.usage.limit;
@@ -922,7 +1209,19 @@ export default function Workspace() {
               </p>
             )}
             <p>{t("notice")}</p>
-            <p>{t("gateway")}</p>
+            <p>{aiNote()}</p>
+            {data.gateway?.open && (
+              <>
+                <div className="row">
+                  {t("perTask")}
+                  <strong>{money(data.gateway.taskCap)}</strong>
+                </div>
+                <div className="row">
+                  {t("settlement")}
+                  <strong>{t("settle_" + data.gateway.settlement)}</strong>
+                </div>
+              </>
+            )}
           </>
         );
       }
@@ -992,6 +1291,8 @@ export default function Workspace() {
                 <option value="rtl">RTL</option>
               </select>
             </label>
+            <h2>{t("notifications")}</h2>
+            {notifications(data)}
             <h2>{t("memory")}</h2>
             <form
               onSubmit={submit((f) =>
@@ -1037,7 +1338,7 @@ export default function Workspace() {
         return (
           <>
             <p>{t("guide")}</p>
-            <p>{t("gateway")}</p>
+            <p>{aiNote()}</p>
             {examples.map((e, i) => (
               <button
                 className="row"

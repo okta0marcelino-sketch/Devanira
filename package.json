@@ -12,7 +12,10 @@
     "e2e": "tsx tests/browser.ts",
     "contract": "tsx scripts/contract.ts",
     "test:http": "tsx tests/http.ts",
-    "brand": "node scripts/tokens.mjs && node scripts/icons.mjs && node scripts/platform-icons.mjs"
+    "brand": "node scripts/tokens.mjs && node scripts/icons.mjs && node scripts/platform-icons.mjs",
+    "kilatin:prices": "tsx scripts/kilatin-prices.ts",
+    "kilatin:check": "tsx scripts/kilatin-check.ts",
+    "push:keys": "tsx scripts/push-keys.ts"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
@@ -24,6 +27,7 @@
     "react-dom": "^19.3.1",
     "sharp": "^0.35.6",
     "tsx": "^4.23.16",
+    "web-push": "^3.6.7",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -31,8 +35,10 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/web-push": "^3.6.4",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
+    "http_ece": "^1.2.0",
     "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
     "typescript": "^5.9.3"

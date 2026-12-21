@@ -4,8 +4,60 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:devanira/client.dart';
 import 'package:devanira/main.dart';
+import 'package:devanira/push.dart';
 
 void main() {
+  test('native push registration matches the server contract', () {
+    final token = 'fcm:${'x' * 150}';
+    expect(registration(token, 'ipados', '  iPad  '), {
+      'kind': 'fcm',
+      'token': token,
+      'platform': 'ipados',
+      'label': 'iPad',
+    });
+    expect(registration(token, 'android', 'x' * 80)['label'], 'x' * 60);
+    expect(registration(token, 'ios', ' ')['label'], 'Device');
+    expect(() => registration('bad token!', 'ios', 'a'), throwsFormatException);
+    expect(() => registration(token, 'watchos', 'a'), throwsFormatException);
+    expect(pushPlatform(ios: false, shortestSide: 800), 'android');
+    expect(pushPlatform(ios: true, shortestSide: 390), 'ios');
+    expect(pushPlatform(ios: true, shortestSide: 820), 'ipados');
+    expect(
+      taskFromData({'task': '0b6b3c62-3c1a-4c1e-9d6e-4c3f1a2b3c4d'}),
+      '0b6b3c62-3c1a-4c1e-9d6e-4c3f1a2b3c4d',
+    );
+    expect(taskFromData({'task': '../settings'}), isNull);
+    expect(taskFromData({}), isNull);
+    // Without build-time Firebase settings, push stays off.
+    expect(PushConfig.configured, isFalse);
+  });
+  testWidgets('recap card and notification settings are reachable', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const Devanira(initial: {'language': 'id'}));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Mingguku, siap dibagikan'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Mingguku, siap dibagikan'), findsOneWidget);
+    await tester.tap(find.text('Pengaturan').last);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text(
+        'Build ini belum berisi pengaturan Firebase, jadi notifikasi mati.',
+      ),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      find.text(
+        'Build ini belum berisi pengaturan Firebase, jadi notifikasi mati.',
+      ),
+      findsOneWidget,
+    );
+  });
   test('only an explicit HTTPS origin is accepted', () {
     expect(WorkspaceClient.allowed('http://localhost'), isFalse);
     expect(WorkspaceClient.allowed('https://a@b.com'), isFalse);

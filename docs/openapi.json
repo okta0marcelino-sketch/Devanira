@@ -70,7 +70,9 @@
                       "poster",
                       "video",
                       "website",
-                      "table"
+                      "table",
+                      "brief",
+                      "recap"
                     ]
                   },
                   "mode": {
@@ -244,6 +246,24 @@
     "/api/v1/models": {
       "get": {
         "operationId": "get_models",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/gateway": {
+      "get": {
+        "operationId": "get_gateway",
         "responses": {
           "200": {
             "description": "Success",
@@ -841,6 +861,13 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
+                  "routine": {
+                    "type": "string",
+                    "enum": [
+                      "brief",
+                      "recap"
+                    ]
+                  },
                   "when": {
                     "type": "string",
                     "format": "date-time",
@@ -850,12 +877,31 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80
+                  },
+                  "repeat": {
+                    "default": "once",
+                    "type": "string",
+                    "enum": [
+                      "once",
+                      "daily",
+                      "weekdays",
+                      "weekly"
+                    ]
+                  },
+                  "language": {
+                    "default": "en",
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "id"
+                    ]
                   }
                 },
                 "required": [
-                  "agent",
                   "when",
-                  "zone"
+                  "zone",
+                  "repeat",
+                  "language"
                 ],
                 "additionalProperties": false
               }
@@ -880,6 +926,159 @@
     "/api/v1/automations/{id}": {
       "delete": {
         "operationId": "delete_automations_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/devices": {
+      "get": {
+        "operationId": "get_devices",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_devices",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "fcm"
+                      },
+                      "token": {
+                        "type": "string",
+                        "pattern": "^[\\w:-]{32,4096}$"
+                      },
+                      "platform": {
+                        "type": "string",
+                        "enum": [
+                          "android",
+                          "ios",
+                          "ipados"
+                        ]
+                      },
+                      "label": {
+                        "default": "Device",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "token",
+                      "platform",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "endpoint": {
+                        "type": "string",
+                        "maxLength": 1000,
+                        "format": "uri"
+                      },
+                      "keys": {
+                        "type": "object",
+                        "properties": {
+                          "p256dh": {
+                            "type": "string",
+                            "minLength": 80,
+                            "maxLength": 120,
+                            "pattern": "^[A-Za-z0-9_-]+={0,2}$"
+                          },
+                          "auth": {
+                            "type": "string",
+                            "minLength": 16,
+                            "maxLength": 40,
+                            "pattern": "^[A-Za-z0-9_-]+={0,2}$"
+                          }
+                        },
+                        "required": [
+                          "p256dh",
+                          "auth"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "label": {
+                        "default": "Device",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      }
+                    },
+                    "required": [
+                      "endpoint",
+                      "keys",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/devices/{id}": {
+      "delete": {
+        "operationId": "delete_devices_id",
         "parameters": [
           {
             "name": "id",

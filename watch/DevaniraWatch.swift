@@ -1,4 +1,5 @@
 import SwiftUI
+import WatchKit
 import WatchConnectivity
 import UserNotifications
 
@@ -53,6 +54,41 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
     }
 }
 
+// Long-look view for the daily brief and weekly recap. The iPhone app's FCM
+// messages carry aps.category BRIEF or RECAP; watchOS mirrors them here when
+// the phone is locked. The payload holds counts only, never task text.
+struct DigestView: View {
+    let title: String
+    let detail: String
+    let recap: Bool
+    @Environment(\.colorScheme) var scheme
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: recap ? "sparkles" : "sun.max")
+                .foregroundStyle(scheme == .dark ? Dark.gold : Light.gold)
+                .accessibilityHidden(true)
+            Text(title).font(.headline)
+            Text(detail).font(.body)
+            Text(recap ? "Share it from your iPhone" : "Open on iPhone for details")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+final class DigestController: WKUserNotificationHostingController<DigestView> {
+    private var title = "Devanira"
+    private var detail = ""
+    private var recap = false
+    override var body: DigestView { DigestView(title: title, detail: detail, recap: recap) }
+    override func didReceive(_ notification: UNNotification) {
+        let content = notification.request.content
+        title = String(content.title.prefix(60))
+        detail = String(content.body.prefix(120))
+        recap = content.categoryIdentifier == "RECAP"
+    }
+}
+
 @main struct DevaniraWatch: App {
     @StateObject private var link = WatchLink()
     @State private var draft = ""
@@ -79,5 +115,7 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
                 if let id = link.task { activity.userInfo = ["task":id] }
             }.preferredColorScheme(theme == "system" ? nil : theme == "dark" ? .dark : .light)
         }
+        WKNotificationScene(controller: DigestController.self, category: "BRIEF")
+        WKNotificationScene(controller: DigestController.self, category: "RECAP")
     }
 }

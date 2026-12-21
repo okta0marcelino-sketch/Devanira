@@ -2,6 +2,8 @@
 # Builds a release from the main branch and switches to it atomically.
 # Run as the deploy user with sudo rights for systemctl. Usage: ops/deploy.sh [git-ref]
 set -euo pipefail
+# Use the private Node.js 24 of a coexist install when present.
+if [ -x /opt/devanira/node/bin/node ]; then export PATH=/opt/devanira/node/bin:$PATH; fi
 ref=${1:-main}
 root=/srv/devanira
 release=$root/releases/$(date -u +%Y%m%d%H%M%S)

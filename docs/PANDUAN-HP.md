@@ -169,11 +169,34 @@ Kalau muncul `getcwd() failed`, folder tempat Anda berada sudah dihapus. Ketik `
 
 ## Server yang sudah berisi aplikasi lain
 
-Installer menolak berjalan kalau server sudah menjalankan aplikasi lain (situs nginx lain, Node.js selain versi 24, atau port lain yang terbuka). Alasannya, installer mengganti Node.js, mengubah nginx, dan menyalakan firewall, sehingga aplikasi lain bisa berhenti. Pakai VPS baru khusus Devanira. Kalau Anda yakin aplikasi lain boleh terdampak, jalankan:
+Installer menolak berjalan kalau server sudah menjalankan aplikasi lain (situs nginx lain, Node.js selain versi 24, atau port lain yang terbuka). Untuk server seperti itu, pakai **mode berdampingan**:
 
 ```
-bash d/ops/install.sh devanira.domainanda.com --force
+bash d/ops/install.sh devanira.domainanda.com --coexist
 ```
+
+Mode ini:
+- memasang Node.js 24 khusus Devanira di `/opt/devanira/node`, sehingga Node.js sistem dan aplikasi PM2 tidak berubah;
+- memakai port lokal yang masih kosong, mulai dari 3100;
+- tidak menjalankan `apt upgrade`, tidak mengubah firewall, dan tidak menyentuh situs nginx lain.
+
+### Mengganti Virtual Office AI secara otomatis
+
+Tambahkan tanggalnya. Pada pukul 00:05 WIB di tanggal itu, layanan `virtual-office-app`, foldernya, container atau proses PM2 bernamanya, dan situs nginx-nya dihapus **tanpa cadangan**. Devanira tetap berjalan.
+
+```
+bash d/ops/install.sh devanira.domainanda.com --coexist --replace-vo=2026-12-24
+```
+
+Untuk melihat dulu apa saja yang akan dihapus, tanpa menghapus apa pun:
+
+```
+devanira-cutover-virtual-office --dry-run
+```
+
+Cek jadwalnya dengan `systemctl list-timers devanira-cutover.timer`. Batalkan dengan `systemctl disable --now devanira-cutover.timer`. Log tersimpan di `/var/log/devanira-cutover.log`.
+
+Kalau server mati saat jadwal tiba, penghapusan dijalankan begitu server menyala lagi.
 
 ## Kalau ada masalah
 

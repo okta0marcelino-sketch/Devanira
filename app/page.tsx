@@ -116,6 +116,179 @@ function Preview({ id }: { id: string }) {
   }, [id]);
   return <pre dir="auto">{text}</pre>;
 }
+type KilatinModel = {
+  name: string;
+  label: string;
+  input: number;
+  output: number;
+};
+type KilatinConfig = {
+  enabled: boolean;
+  keyHint: string;
+  model: string;
+  idrPerUsd: number;
+  validUntil: string;
+  settle: boolean;
+} | null;
+// Settings › AI Kilatin. The key is write-only: only its last four characters return.
+function KilatinSettings({
+  t,
+  status,
+  date,
+  onSaved,
+}: {
+  t: (k: string) => string;
+  status?: Snapshot["gateway"];
+  date: (s: string) => string;
+  onSaved: () => void;
+}) {
+  const [config, setConfig] = useState<KilatinConfig>(null);
+  const [models, setModels] = useState<KilatinModel[]>([]);
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    fetch(url + "gateway", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setConfig(d?.config ?? null))
+      .catch(() => {});
+    fetch(url + "gateway/catalog", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((list: KilatinModel[]) =>
+        setModels([...list].sort((a, b) => a.input - b.input)),
+      )
+      .catch(() => setNote("aiCatalogError"));
+  }, []);
+  const idr = (n: number) =>
+    new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(n);
+  async function save(f: FormData) {
+    setSaving(true);
+    setNote("");
+    try {
+      const r = await fetch(url + "gateway", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enabled: f.get("enabled") === "on",
+          key: String(f.get("key") ?? "").trim(),
+          model: String(f.get("model") ?? ""),
+          idrPerUsd: Number(f.get("idrPerUsd")),
+          settle: f.get("settle") === "on",
+        }),
+      });
+      const notes: Record<number, string> = {
+        201: "aiSaved",
+        400: "aiInvalid",
+        404: "aiUnknownModel",
+        409: "aiCatalogError",
+        422: "aiKeyRequired",
+      };
+      setNote(notes[r.status] ?? "error");
+      if (r.status === 201) {
+        setConfig(await r.json());
+        onSaved();
+      }
+    } catch {
+      setNote("offline");
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <>
+      <p>{t("aiAbout")}</p>
+      <p
+        role="status"
+        className={"status " + (status?.open ? "completed" : "blocked")}
+      >
+        {status?.open
+          ? t("aiStatusOn").replace("{model}", status.model)
+          : t("aiStatusOff") +
+            " " +
+            (status?.reasons ?? ["worker"])
+              .map((r) => t("aiReason_" + r))
+              .join(" · ")}
+      </p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          save(new FormData(e.currentTarget));
+        }}
+      >
+        <label className="reveal">
+          <input
+            type="checkbox"
+            name="enabled"
+            defaultChecked={config?.enabled ?? false}
+            key={"enabled" + (config?.enabled ?? "")}
+          />
+          {t("aiEnable")}
+        </label>
+        <label>
+          {t("aiKey")}
+          <input
+            name="key"
+            type="password"
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder={
+              config?.keyHint
+                ? t("aiKeyKeep").replace("{hint}", config.keyHint)
+                : "sk-kilat-…"
+            }
+          />
+        </label>
+        <label>
+          {t("aiModel")}
+          <select
+            name="model"
+            required
+            key={"model" + (config?.model ?? "") + models.length}
+            defaultValue={config?.model ?? "gpt-4o-mini"}
+          >
+            {models.map((m) => (
+              <option key={m.name} value={m.name}>
+                {m.label} · Rp{idr(m.input)} / Rp{idr(m.output)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {t("aiRate")}
+          <input
+            name="idrPerUsd"
+            type="number"
+            inputMode="numeric"
+            min={5000}
+            max={50000}
+            step={1}
+            required
+            key={"rate" + (config?.idrPerUsd ?? "")}
+            defaultValue={config?.idrPerUsd}
+          />
+        </label>
+        <label className="reveal">
+          <input
+            type="checkbox"
+            name="settle"
+            defaultChecked={config?.settle ?? false}
+            key={"settle" + (config?.settle ?? "")}
+          />
+          {t("aiSettle")}
+        </label>
+        <button className="primary" disabled={saving || !models.length}>
+          {t("aiSave")}
+        </button>
+      </form>
+      {note && <p role="status">{t(note)}</p>}
+      {config?.validUntil && (
+        <p>{t("aiValid").replace("{date}", date(config.validUntil))}</p>
+      )}
+    </>
+  );
+}
 export default function Workspace() {
   const [editing, setEditing] = useState<Entry>();
   const [page, setPage] = useState("home"),
@@ -1292,6 +1465,13 @@ export default function Workspace() {
                 <option value="rtl">RTL</option>
               </select>
             </label>
+            <h2>{t("aiTitle")}</h2>
+            <KilatinSettings
+              t={t}
+              status={data.gateway}
+              date={date}
+              onSaved={() => setTimeout(() => refresh().catch(report), 31000)}
+            />
             <h2>{t("notifications")}</h2>
             {notifications(data)}
             <h2>{t("memory")}</h2>

@@ -277,6 +277,65 @@
             "description": "Request rejected or unavailable"
           }
         }
+      },
+      "post": {
+        "operationId": "post_gateway",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "key": {
+                    "default": "",
+                    "type": "string",
+                    "pattern": "^(sk-kilat-[\\w-]{8,200})?$"
+                  },
+                  "model": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "idrPerUsd": {
+                    "type": "number",
+                    "minimum": 5000,
+                    "maximum": 50000
+                  },
+                  "settle": {
+                    "default": false,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "key",
+                  "model",
+                  "idrPerUsd",
+                  "settle"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or unavailable"
+          }
+        }
       }
     },
     "/api/v1/budget": {
@@ -937,6 +996,24 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/gateway/catalog": {
+      "get": {
+        "operationId": "get_gateway_catalog",
         "responses": {
           "200": {
             "description": "Success",

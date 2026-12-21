@@ -781,3 +781,142 @@ test("weekly recap card counts streaks in the owner's zone, ranks the fox and ne
   );
   assert.deepEqual([0, 1, 4, 5, 14, 15].map(rank), [0, 1, 1, 2, 2, 3]);
 });
+test("owner-saved Kilatin settings open the gateway, keep the key write-only and price from the public catalog", async (t) => {
+  const { saveConfig, configSummary, loadConfig, settings, toMicroUsd } =
+    await import("../lib/gateway");
+  const keys = [
+    "KILATIN_ENABLED",
+    "KILATIN_API_KEY",
+    "KILATIN_PRICES",
+    "KILATIN_MODEL",
+    "KILATIN_SETTLE",
+    "KILATIN_TASK_CAP",
+  ];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  t.after(async () => {
+    for (const k of keys)
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    await sql`delete from runtime where name='gateway-config'`;
+    await loadConfig();
+  });
+  for (const k of keys) delete process.env[k];
+  await sql`delete from runtime where name='gateway-config'`;
+  const secret = "sk-kilat-OwnerFormKey123";
+  const auths: string[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: string, opts: RequestInit = {}) => {
+      assert.equal(opts.redirect, "error");
+      if (url === "https://api.kilatin.store/api/models") {
+        assert.equal(new Headers(opts.headers).get("authorization"), null);
+        return Response.json({
+          models: [
+            {
+              name: "gpt-4o-mini",
+              label: "GPT-4o Mini",
+              capabilities: ["chat"],
+              input_idr_per_m: 4200,
+              output_idr_per_m: 16800,
+            },
+            {
+              name: "jev-router",
+              capabilities: ["chat"],
+              input_idr_per_m: 111800,
+              output_idr_per_m: 419000,
+              price_variable: true,
+            },
+          ],
+        });
+      }
+      auths.push(new Headers(opts.headers).get("authorization") ?? "");
+      const body = JSON.parse(String(opts.body));
+      return Response.json({
+        model: body.model,
+        choices: [{ message: { content: "Hai." } }],
+        usage: { prompt_tokens: 10, completion_tokens: 2 },
+      });
+    },
+  );
+  await assert.rejects(
+    saveConfig({ enabled: true, model: "gpt-4o-mini", idrPerUsd: 16000 }),
+    /Key required/,
+  );
+  await assert.rejects(
+    saveConfig({
+      enabled: true,
+      key: secret,
+      model: "jev-router",
+      idrPerUsd: 16000,
+    }),
+    /Unknown model/,
+  );
+  await assert.rejects(
+    saveConfig({
+      enabled: true,
+      key: "not-a-key",
+      model: "gpt-4o-mini",
+      idrPerUsd: 16000,
+    }),
+  );
+  await assert.rejects(
+    saveConfig({
+      enabled: true,
+      key: secret,
+      model: "gpt-4o-mini",
+      idrPerUsd: 100,
+    }),
+  );
+  const first = await saveConfig({
+    enabled: true,
+    key: " " + secret + " ",
+    model: "gpt-4o-mini",
+    idrPerUsd: 16000,
+    settle: true,
+  });
+  assert.equal(JSON.stringify(first).includes(secret), false);
+  assert.equal(first?.keyHint, "y123");
+  // Leaving the key empty keeps the saved one.
+  const second = await saveConfig({
+    enabled: true,
+    key: "",
+    model: "gpt-4o-mini",
+    idrPerUsd: 16000,
+    settle: true,
+  });
+  assert.equal(second?.keyHint, "y123");
+  assert.equal(JSON.stringify(await configSummary()).includes(secret), false);
+  await loadConfig();
+  const s = settings();
+  assert.equal(s.open, true);
+  assert.equal(s.settleReported, true);
+  assert.equal(s.registry.get("gpt-4o-mini")?.input, toMicroUsd(4200, 16000));
+  assert.equal(toMicroUsd(4200, 16000), 328125);
+  // A task uses the stored key and settles from reported usage.
+  const me = randomUUID();
+  const id = await create(me, {
+    prompt: "Sapa saya",
+    mode: "expert",
+    requestId: randomUUID(),
+  });
+  while (await work());
+  assert.deepEqual(
+    (await sql`select state, detail from tasks where id=${id}`)[0],
+    { state: "completed", detail: "model" },
+  );
+  assert.deepEqual(auths, ["Bearer " + secret]);
+  // Turning it off closes the gate without another request.
+  await saveConfig({ enabled: false, model: "gpt-4o-mini", idrPerUsd: 16000 });
+  const off = await create(me, {
+    prompt: "Lagi",
+    mode: "expert",
+    requestId: randomUUID(),
+  });
+  while (await work());
+  assert.equal(
+    (await sql`select detail from tasks where id=${off}`)[0].detail,
+    "gateway",
+  );
+  assert.equal(auths.length, 1);
+});

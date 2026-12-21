@@ -1,6 +1,6 @@
 # Devanira
 
-Private evaluation workspace for bounded local tasks. Start with the [deployment guide](docs/DEPLOYMENT.md) (step by step in Indonesian: [PANDUAN-DEPLOY.md](docs/PANDUAN-DEPLOY.md)), [test report](docs/TEST-REPORT.md), [security boundaries](docs/SECURITY.md) and [cost guard](docs/COST-REPORT.md). The public beta and paid model gateway are disabled.
+Private evaluation workspace for bounded local tasks. Start with the [deployment guide](docs/DEPLOYMENT.md) (step by step in Indonesian: [PANDUAN-DEPLOY.md](docs/PANDUAN-DEPLOY.md), or from a phone with one command: [PANDUAN-HP.md](docs/PANDUAN-HP.md)), [test report](docs/TEST-REPORT.md), [security boundaries](docs/SECURITY.md) and [cost guard](docs/COST-REPORT.md). The public beta and paid model gateway are disabled.
 
 The Next.js app and worker require Node.js 24, npm and PostgreSQL. Video requires FFmpeg with libflite, libx264, AAC and ffprobe. After setup choose **Plan a checklist**, edit the items and submit. Open the completed task to download the file. Under **Automations**, schedule a recurring **Daily brief** so Devanira checks in with you.
 

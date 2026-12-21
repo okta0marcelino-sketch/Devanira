@@ -260,6 +260,24 @@
         }
       }
     },
+    "/api/v1/gateway": {
+      "get": {
+        "operationId": "get_gateway",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/budget": {
       "get": {
         "operationId": "get_budget",

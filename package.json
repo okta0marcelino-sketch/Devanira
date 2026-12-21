@@ -12,7 +12,9 @@
     "e2e": "tsx tests/browser.ts",
     "contract": "tsx scripts/contract.ts",
     "test:http": "tsx tests/http.ts",
-    "brand": "node scripts/tokens.mjs && node scripts/icons.mjs && node scripts/platform-icons.mjs"
+    "brand": "node scripts/tokens.mjs && node scripts/icons.mjs && node scripts/platform-icons.mjs",
+    "kilatin:prices": "tsx scripts/kilatin-prices.ts",
+    "kilatin:check": "tsx scripts/kilatin-check.ts"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { migrate, type Tx } from "./db";
 import { classify, render, Unsupported } from "./skills";
 import { brief, briefLanguage } from "./brief";
+import { complete, GatewayClosed, settings } from "./gateway";
 import { event, enqueue, Problem } from "./tasks";
 import type { Task } from "./contracts";
 const bounded = (name: string, fallback: number, min: number) => {
@@ -138,11 +139,35 @@ export async function work() {
       await event(q, owner, id, state, detail);
       return true;
     });
+  let dispatched = false;
   try {
     const kind = task.kind === "auto" ? classify(prompt) : task.kind;
     if (steps < 4) throw new Unsupported("steps");
-    if (task.mode === "expert" || kind === "unknown")
-      throw new Unsupported("gateway");
+    if (task.mode === "expert" || kind === "unknown") {
+      // Economy never leaves the host. Other modes use the metered gateway when open.
+      if (task.mode === "economy" || !settings().open)
+        throw new Unsupported("gateway");
+      if (!(await record("running", "model"))) return true;
+      dispatched = true;
+      const out = await complete(
+        owner,
+        id,
+        lease,
+        task.attempt,
+        prompt,
+        attachment ?? null,
+        signal.signal,
+      );
+      if (!(await record("validating", "model"))) return true;
+      await record(
+        "completed",
+        out.settled ? "model" : "modelHold",
+        async (q) => {
+          await q`insert into files(owner,task,name,mime,body) values(${owner},${id},'answer.md','text/markdown',${Buffer.from(out.text + (out.truncated ? "\n\n…\n" : "\n"))})`;
+        },
+      );
+      return true;
+    }
     const memories =
       task.kind !== "auto"
         ? []
@@ -189,6 +214,14 @@ export async function work() {
     });
   } catch (error) {
     if (error instanceof Unsupported) await record("blocked", error.message);
+    else if (error instanceof GatewayClosed)
+      await record("blocked", "gateway_" + error.message.split(",")[0]);
+    // A dispatched model call is never retried automatically: each attempt can spend.
+    else if (dispatched)
+      await record(
+        "failed",
+        signal.signal.aborted ? "timeout" : "gatewayError",
+      );
     else
       await record(
         task.attempt > retries ? "failed" : "queued",

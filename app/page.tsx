@@ -59,6 +59,7 @@ const url = "/api/v1/";
 type Detail = Task & {
   events: { seq: string; state: string; detail: string; created: string }[];
   files: FileInfo[];
+  cost?: { spent: number; held: number };
 };
 async function api(
   path: string,
@@ -476,7 +477,8 @@ export default function Workspace() {
           </div>
         </div>
         {recording && <p role="status">{t("listen")}</p>}
-        {mode === "expert" && <p>{t("gateway")}</p>}
+        {(mode === "expert" ||
+          (store?.gateway?.open && mode !== "economy")) && <p>{aiNote()}</p>}
         {project && (
           <button className="chip" onClick={() => setProject("")}>
             <FolderClosed />
@@ -517,6 +519,12 @@ export default function Workspace() {
         </div>
       </section>
     );
+  }
+  function aiNote() {
+    const g = store?.gateway;
+    return g?.open
+      ? t("aiOn").replace("{model}", g.model).replace("{cap}", money(g.taskCap))
+      : t("gateway");
   }
   function today(data: Snapshot) {
     const isBrief = (r: Task) => r.kind === "brief" || r.detail === "brief";
@@ -736,7 +744,10 @@ export default function Workspace() {
           ))}
         </ol>
         <p>
-          {t("cost")} · {money(0)}
+          {t("cost")} · {money(task.cost?.spent ?? 0)}
+          {task.cost?.held
+            ? " · " + money(task.cost.held) + " " + t("heldTask")
+            : ""}
         </p>
       </>
     );
@@ -1053,7 +1064,19 @@ export default function Workspace() {
               </p>
             )}
             <p>{t("notice")}</p>
-            <p>{t("gateway")}</p>
+            <p>{aiNote()}</p>
+            {data.gateway?.open && (
+              <>
+                <div className="row">
+                  {t("perTask")}
+                  <strong>{money(data.gateway.taskCap)}</strong>
+                </div>
+                <div className="row">
+                  {t("settlement")}
+                  <strong>{t("settle_" + data.gateway.settlement)}</strong>
+                </div>
+              </>
+            )}
           </>
         );
       }
@@ -1168,7 +1191,7 @@ export default function Workspace() {
         return (
           <>
             <p>{t("guide")}</p>
-            <p>{t("gateway")}</p>
+            <p>{aiNote()}</p>
             {examples.map((e, i) => (
               <button
                 className="row"

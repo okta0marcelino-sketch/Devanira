@@ -51,6 +51,7 @@ for (const endpoint of [
   "artifacts",
   "artifacts/{id}",
   "models",
+  "gateway",
   "budget",
   "usage",
 ])

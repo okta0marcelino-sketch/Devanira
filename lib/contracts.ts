@@ -108,4 +108,13 @@ export type Snapshot = {
   agents: Entry[];
   automations: Entry[];
   usage: { spent: number; held: number; limit: number };
+  gateway?: {
+    open: boolean;
+    reasons: string[];
+    model: string;
+    maxOutput: number;
+    taskCap: number;
+    settlement: "reported" | "hold";
+    models: string[];
+  };
 };

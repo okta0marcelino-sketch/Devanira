@@ -46,6 +46,40 @@ export const labels = {
     "AI is off until Kilatin prices and limits are verified. Try a local example in Auto.",
     "AI nonaktif hingga harga dan batas Kilatin diverifikasi. Coba contoh lokal dalam mode Otomatis.",
   ],
+  aiOn: [
+    "AI is on: {model}, up to {cap} per task. Requests and attachments are sent to Kilatin. Memory is not. Economy stays on this host.",
+    "AI aktif: {model}, maksimal {cap} per tugas. Permintaan dan lampiran dikirim ke Kilatin, memori tidak. Mode Hemat tetap di server ini.",
+  ],
+  model: ["Answered by AI", "Dijawab AI"],
+  modelHold: [
+    "Answered by AI. The full reservation stays held until you reconcile it with your Kilatin invoice.",
+    "Dijawab AI. Cadangan biaya penuh ditahan sampai dicocokkan dengan tagihan Kilatin.",
+  ],
+  gateway_budget: [
+    "Not sent. The task or monthly budget can't cover the worst case for this request.",
+    "Tidak dikirim. Anggaran tugas atau bulanan tidak cukup untuk biaya terburuk permintaan ini.",
+  ],
+  gateway_price: [
+    "Not sent. The model price is missing or expired.",
+    "Tidak dikirim. Harga model tidak ada atau kedaluwarsa.",
+  ],
+  gateway_duplicate: [
+    "Not sent again. This call was already dispatched.",
+    "Tidak dikirim ulang. Panggilan ini sudah pernah dikirim.",
+  ],
+  gateway_unresolved: [
+    "Not resent automatically after an interruption. Check the result, then retry if needed.",
+    "Tidak dikirim ulang otomatis setelah gangguan. Periksa hasilnya, lalu coba lagi bila perlu.",
+  ],
+  gatewayError: [
+    "The AI request failed. Its reservation stays held. Retry to try again.",
+    "Permintaan AI gagal. Cadangannya tetap ditahan. Coba lagi bila perlu.",
+  ],
+  heldTask: ["reserved", "dicadangkan"],
+  perTask: ["Limit per AI task", "Batas per tugas AI"],
+  settlement: ["Settlement", "Penyelesaian biaya"],
+  settle_hold: ["Hold until reconciled", "Tahan sampai dicocokkan"],
+  settle_reported: ["Provider-reported usage", "Pemakaian dari penyedia"],
   content: [
     "Add some content after the colon.",
     "Tambahkan isi setelah tanda titik dua.",

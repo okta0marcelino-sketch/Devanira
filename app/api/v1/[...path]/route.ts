@@ -6,6 +6,7 @@ import { id, collections } from "../../../../lib/contracts";
 import { create, Problem, snapshot, transition } from "../../../../lib/tasks";
 import { usage } from "../../../../lib/budget";
 import { saveProfile } from "../../../../lib/agents";
+import { reported } from "../../../../lib/gateway";
 export const dynamic = "force-dynamic";
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, {
@@ -66,10 +67,15 @@ async function route(
     const sql = await migrate();
     if (get && !key) {
       if (resource === "workspace")
-        return json({ ...(await snapshot(owner)), local });
+        return json({
+          ...(await snapshot(owner)),
+          local,
+          gateway: await reported(),
+        });
       if (resource === "budget" || resource === "usage")
         return json(await usage(owner));
-      if (resource === "models") return json([]);
+      if (resource === "models") return json((await reported()).models);
+      if (resource === "gateway") return json(await reported());
       if (
         [
           "tasks",
@@ -165,6 +171,9 @@ async function route(
             await sql`select seq,state,detail,created from events where owner=${owner} and task=${key} order by seq`,
           files:
             await sql`select id,task,name,mime,created from files where owner=${owner} and task=${key}`,
+          cost: (
+            await sql`select coalesce(sum(actual),0)::int as spent, coalesce(sum(reserved) filter(where actual is null),0)::int as held from ledger where owner=${owner} and task=${key}`
+          )[0],
         });
       }
     }

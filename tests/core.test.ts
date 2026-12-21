@@ -310,3 +310,187 @@ test("daily brief summarizes only the owner's workspace without network or cost"
   const [g] = await sql`select body from files where task=${local}`;
   assert.match(g.body.toString(), /^# Ringkasan harian/);
 });
+test("Kilatin gateway stays closed by default, reserves before every call and keeps ambiguous holds", async (t) => {
+  const keys = [
+    "KILATIN_ENABLED",
+    "KILATIN_API_KEY",
+    "KILATIN_PRICES",
+    "KILATIN_MODEL",
+    "KILATIN_SETTLE",
+    "KILATIN_TASK_CAP",
+  ];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  t.after(() => {
+    for (const k of keys)
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+  });
+  for (const k of keys) delete process.env[k];
+  const me = randomUUID();
+  const ledger = async (task: string) =>
+    (
+      await sql`select reserved, actual from ledger where owner=${me} and task=${task}`
+    ).map((r) => [
+      Number(r.reserved),
+      r.actual === null ? null : Number(r.actual),
+    ]);
+  const state = async (task: string) =>
+    (await sql`select state, detail from tasks where id=${task}`)[0];
+  let reply: (model: string) => Response = () =>
+    Response.json({ error: "unused" }, { status: 500 });
+  const seen: { model: string; max: number; held: number }[] = [];
+  const api = t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: string, opts: RequestInit) => {
+      assert.equal(url, "https://api.kilatin.store/v1/chat/completions");
+      assert.equal(opts.redirect, "error");
+      assert.equal(
+        new Headers(opts.headers).get("authorization"),
+        "Bearer sk-kilat-synthetic-fixture",
+      );
+      const body = JSON.parse(String(opts.body));
+      assert.equal(body.tools, undefined);
+      assert.equal(body.stream, false);
+      // The reservation must exist before the request leaves the host.
+      const [{ n }] =
+        await sql`select count(*)::int as n from ledger where owner=${me} and actual is null`;
+      seen.push({ model: body.model, max: body.max_tokens, held: n });
+      return reply(body.model);
+    },
+  );
+  const ask = async (prompt: string, mode = "auto") => {
+    const id = await create(me, { prompt, mode, requestId: randomUUID() });
+    while (await work());
+    return id;
+  };
+  // 1. Closed by default: no request, no ledger.
+  let id = await ask("Write a haiku about rain");
+  assert.deepEqual(await state(id), { state: "blocked", detail: "gateway" });
+  process.env.KILATIN_ENABLED = "1";
+  process.env.KILATIN_API_KEY = "sk-kilat-synthetic-fixture";
+  id = await ask("Write a haiku about rain");
+  assert.equal((await state(id)).detail, "gateway");
+  // Expired prices keep it closed.
+  process.env.KILATIN_PRICES = JSON.stringify({
+    "gpt-4o-mini": {
+      input: 300000,
+      output: 1200000,
+      validUntil: Date.now() - 1,
+    },
+  });
+  id = await ask("Write a haiku about rain");
+  assert.equal((await state(id)).detail, "gateway");
+  assert.equal(api.mock.callCount(), 0);
+  // 2. Open with synthetic prices. Default policy keeps the full hold.
+  process.env.KILATIN_PRICES = JSON.stringify({
+    "gpt-4o-mini": {
+      input: 300000,
+      output: 1200000,
+      validUntil: "2099-01-01T00:00:00Z",
+    },
+  });
+  reply = (model) =>
+    Response.json({
+      model,
+      choices: [
+        { message: { content: "Rain on the roof." }, finish_reason: "stop" },
+      ],
+      usage: { prompt_tokens: 40, completion_tokens: 8 },
+    });
+  id = await ask("Write a haiku about rain");
+  assert.deepEqual(await state(id), {
+    state: "completed",
+    detail: "modelHold",
+  });
+  const [held] = await ledger(id);
+  assert.ok(Number(held[0]) > 0 && held[1] === null);
+  assert.deepEqual(seen.at(-1), { model: "gpt-4o-mini", max: 1200, held: 1 });
+  const [answer] = await sql`select name, body from files where task=${id}`;
+  assert.equal(answer.name, "answer.md");
+  assert.equal(answer.body.toString(), "Rain on the roof.\n");
+  // Economy never calls the model.
+  id = await ask("Write a haiku about snow", "economy");
+  assert.equal((await state(id)).detail, "gateway");
+  // 3. Opted-in settlement from reported usage: 40 * 0.3 + 8 * 1.2 rounded up = 22 micro-USD.
+  process.env.KILATIN_SETTLE = "reported";
+  id = await ask("Explain tides", "expert");
+  assert.deepEqual(await state(id), { state: "completed", detail: "model" });
+  assert.equal((await ledger(id))[0][1], 22);
+  // 4. Model substitution keeps the hold.
+  reply = () =>
+    Response.json({
+      model: "gemini-flash",
+      choices: [{ message: { content: "Fallback." } }],
+      usage: { prompt_tokens: 1, completion_tokens: 1 },
+    });
+  id = await ask("Explain tides again", "expert");
+  assert.equal((await state(id)).detail, "modelHold");
+  assert.equal((await ledger(id))[0][1], null);
+  // 5. Provider errors fail once, keep the hold and are never retried automatically.
+  const before = api.mock.callCount();
+  reply = () => Response.json({ error: "busy" }, { status: 503 });
+  id = await ask("Explain the moon", "expert");
+  assert.deepEqual(await state(id), {
+    state: "failed",
+    detail: "gatewayError",
+  });
+  assert.equal(api.mock.callCount(), before + 1);
+  assert.equal((await ledger(id))[0][1], null);
+  // A manual retry gets a fresh call ID and a new reservation.
+  reply = (model) =>
+    Response.json({
+      model,
+      choices: [{ message: { content: "Moon." } }],
+      usage: { prompt_tokens: 10, completion_tokens: 2 },
+    });
+  await transition(me, id, "retry");
+  while (await work());
+  assert.equal((await state(id)).detail, "model");
+  assert.equal((await ledger(id)).length, 2);
+  // A crash after dispatch leaves a hold; the automatic re-claim is blocked, not resent.
+  reply = () => {
+    throw Error("simulated crash");
+  };
+  id = await create(me, {
+    prompt: "Explain eclipses",
+    mode: "expert",
+    requestId: randomUUID(),
+  });
+  const lease = await claim();
+  assert.equal(lease?.id, id);
+  const { complete } = await import("../lib/gateway");
+  await assert.rejects(
+    complete(
+      me,
+      id,
+      lease!.lease,
+      1,
+      "Explain eclipses",
+      null,
+      new AbortController().signal,
+    ),
+  );
+  await sql`update tasks set deadline=now()-interval '1 hour' where id=${id}`;
+  const calls = api.mock.callCount();
+  while (await work());
+  assert.deepEqual(await state(id), {
+    state: "blocked",
+    detail: "gateway_unresolved",
+  });
+  assert.equal(api.mock.callCount(), calls);
+  // 6. A task cap below the worst case blocks before any request.
+  process.env.KILATIN_TASK_CAP = "1";
+  id = await ask("Explain the sun", "expert");
+  assert.equal((await state(id)).detail, "gateway_budget");
+  assert.equal(api.mock.callCount(), calls);
+  assert.deepEqual(await ledger(id), []);
+  // The worker publishes only non-secret status; a stale report reads as closed.
+  const { publish, reported } = await import("../lib/gateway");
+  await publish();
+  const live = await reported();
+  assert.equal(live.open, true);
+  assert.ok(!JSON.stringify(live).includes("sk-kilat"));
+  await sql`update runtime set updated=now()-interval '3 minutes' where name='gateway'`;
+  assert.deepEqual((await reported()).reasons, ["worker"]);
+});

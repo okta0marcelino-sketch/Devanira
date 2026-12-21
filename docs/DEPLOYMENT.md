@@ -34,6 +34,10 @@ python3 tests/apple.py
 
 On a remote installation remove DEVANIRA_LOCAL, define APP_ORIGIN as the exact HTTPS origin, provision OWNER_KEY from at least 32 random bytes in a secret store and protect the reverse proxy against spoofed Host and forwarded headers. Bind Next to loopback behind TLS. Disable proxy buffering for SSE, allow a 90 second stream idle timeout and enforce login rate limits. Enforce request body limits at both layers. Do not expose dev mode. Keep remote access private until session and permission reviews are complete.
 
+## Enabling AI
+
+The Kilatin gateway is closed by default. Follow the activation checklist in [COST-REPORT.md](COST-REPORT.md#activation-checklist). Its variables are listed in .env.example and belong in the worker environment. Keep KILATIN_API_KEY out of the web process. The worker publishes its non-secret gateway status to PostgreSQL every 30 seconds. The web app shows the gateway as closed when that report is older than two minutes.
+
 ## Service boundaries
 
 The example systemd unit in ops/ is for review. It assumes a local Postgres Unix socket and a trusted service account. Adjust the verified Node path and filesystem ownership on staging. Put PGHOST, PGDATABASE and PGUSER in worker.env and use peer authentication. No browser signing key, provider token, SSH credential, container socket or ambient network route belongs there. Run a separate unprivileged web identity. Split schema migration from runtime permissions and add database role restrictions before deployment. Run systemd-analyze verify and test a real render in the sandbox. Start with one job. Benchmark CPU, RSS, temp space and swap under representative load before increasing limits.

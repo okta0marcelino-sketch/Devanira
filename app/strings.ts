@@ -47,6 +47,63 @@ export const labels = {
     "AI nonaktif hingga harga dan batas Kilatin diverifikasi. Coba contoh lokal dalam mode Otomatis.",
   ],
   notifications: ["Notifications", "Notifikasi"],
+  aiTitle: ["AI Kilatin", "AI Kilatin"],
+  aiAbout: [
+    "Expert and open questions go to one Kilatin model. Every request reserves its worst-case cost within the $5 monthly limit first. Memory is never sent.",
+    "Mode Ahli dan pertanyaan bebas dikirim ke satu model Kilatin. Setiap permintaan mencadangkan biaya terburuknya dulu dalam batas $5 per bulan. Memori tidak pernah dikirim.",
+  ],
+  aiStatusOn: ["AI is on: {model}.", "AI aktif: {model}."],
+  aiStatusOff: ["AI is off:", "AI mati:"],
+  aiReason_disabled: ["switched off", "dimatikan"],
+  aiReason_key: ["no key", "kunci belum diisi"],
+  aiReason_price: [
+    "no price or price expired",
+    "harga belum ada atau kedaluwarsa",
+  ],
+  aiReason_worker: [
+    "waiting for the worker (up to 30 seconds)",
+    "menunggu worker (hingga 30 detik)",
+  ],
+  aiEnable: ["Turn on AI", "Nyalakan AI"],
+  aiKey: ["Kilatin API key", "Kunci API Kilatin"],
+  aiKeyKeep: [
+    "Saved key …{hint}. Leave empty to keep it.",
+    "Kunci tersimpan …{hint}. Kosongkan untuk tetap memakainya.",
+  ],
+  aiModel: [
+    "Model (input / output price per million tokens)",
+    "Model (harga input / output per sejuta token)",
+  ],
+  aiRate: ["Exchange rate, rupiah per US dollar", "Kurs, rupiah per dolar AS"],
+  aiSettle: [
+    "Settle from Kilatin's reported usage (otherwise the full reservation stays held)",
+    "Hitung biaya dari pemakaian yang dilaporkan Kilatin (jika tidak, cadangan penuh tetap ditahan)",
+  ],
+  aiSave: ["Save", "Simpan"],
+  aiSaved: [
+    "Saved. The worker applies it within 30 seconds.",
+    "Tersimpan. Worker menerapkannya dalam 30 detik.",
+  ],
+  aiInvalid: [
+    "Check the key format (sk-kilat-…) and the exchange rate.",
+    "Periksa format kunci (sk-kilat-…) dan kurs.",
+  ],
+  aiKeyRequired: [
+    "Enter the API key to turn AI on.",
+    "Isi kunci API untuk menyalakan AI.",
+  ],
+  aiUnknownModel: [
+    "That model is not in Kilatin's fixed-price catalog.",
+    "Model itu tidak ada di katalog harga tetap Kilatin.",
+  ],
+  aiCatalogError: [
+    "Can't reach Kilatin's price list. Try again later.",
+    "Daftar harga Kilatin tidak bisa diambil. Coba lagi nanti.",
+  ],
+  aiValid: [
+    "Prices include a 25% margin and are valid until {date}. Save again to refresh them.",
+    "Harga sudah termasuk margin 25% dan berlaku sampai {date}. Simpan ulang untuk memperbarui.",
+  ],
   recap: ["Weekly recap", "Rekap mingguan"],
   recapAlt: [
     "Weekly recap card with tasks finished, fox rank, streak and privacy receipt",

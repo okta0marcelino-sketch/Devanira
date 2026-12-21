@@ -38,9 +38,35 @@ const bounded = (name: string, fallback: number, min: number, max: number) => {
 };
 export class GatewayClosed extends Error {}
 
+// Settings come from the worker environment when KILATIN_API_KEY or KILATIN_ENABLED
+// is set there. Otherwise they come from the owner's form in Settings, stored in the
+// runtime table. The web process writes that row but never reads the key back.
+type Stored = {
+  enabled: boolean;
+  key: string;
+  keyHint: string;
+  model: string;
+  prices: Record<string, unknown>;
+  settle: boolean;
+  idrPerUsd: number;
+  validUntil: string;
+  updated: string;
+};
+let stored: Stored | undefined;
+const fromEnv = () =>
+  process.env.KILATIN_API_KEY !== undefined ||
+  process.env.KILATIN_ENABLED !== undefined;
+export async function loadConfig() {
+  const sql = await migrate();
+  const [row] = await sql`select data from runtime where name='gateway-config'`;
+  stored = row?.data as Stored | undefined;
+}
+
 // Integer micro-USD per million tokens, read on every call so a removed price closes the gate.
 export function prices(): Registry {
-  const raw = process.env.KILATIN_PRICES;
+  const raw = fromEnv()
+    ? process.env.KILATIN_PRICES
+    : stored && JSON.stringify(stored.prices);
   if (!raw) return new Map();
   try {
     const parsed = z.record(z.string().max(100), rate).parse(JSON.parse(raw));
@@ -52,11 +78,16 @@ export function prices(): Registry {
   }
 }
 export function settings() {
+  const env = fromEnv();
   const registry = prices();
-  const model = process.env.KILATIN_MODEL || "gpt-4o-mini";
-  const key = process.env.KILATIN_API_KEY ?? "";
+  const model =
+    (env ? process.env.KILATIN_MODEL : stored?.model) || "gpt-4o-mini";
+  const key = (env ? process.env.KILATIN_API_KEY : stored?.key) ?? "";
+  const enabled = env
+    ? process.env.KILATIN_ENABLED === "1"
+    : stored?.enabled === true;
   const reasons = [
-    process.env.KILATIN_ENABLED === "1" ? "" : "disabled",
+    enabled ? "" : "disabled",
     /^sk-kilat-[\w-]{8,200}$/.test(key) ? "" : "key",
     registry.has(model) ? "" : "price",
   ].filter(Boolean);
@@ -68,7 +99,9 @@ export function settings() {
     registry,
     maxOutput: bounded("KILATIN_MAX_OUTPUT", 1200, 16, 4000),
     taskCap: bounded("KILATIN_TASK_CAP", 250_000, 1, 5_000_000),
-    settleReported: process.env.KILATIN_SETTLE === "reported",
+    settleReported: env
+      ? process.env.KILATIN_SETTLE === "reported"
+      : stored?.settle === true,
   };
 }
 // Public status. Never includes the key.
@@ -233,6 +266,7 @@ const closed: Status = {
 };
 // The worker owns the key and publishes only its non-secret status.
 export async function publish() {
+  await loadConfig();
   const sql = await migrate();
   await sql`insert into runtime(name,data) values('gateway',${sql.json(status())})
     on conflict(name) do update set data=excluded.data, updated=now()`;
@@ -243,4 +277,107 @@ export async function reported(): Promise<Status> {
   const [row] =
     await sql`select data from runtime where name='gateway' and updated > now() - interval '2 minutes'`;
   return (row?.data as Status) ?? closed;
+}
+
+// ---- Owner form (Settings › AI Kilatin) ----
+
+const catalogUrl = "https://api.kilatin.store/api/models";
+const entry = z
+  .object({
+    name: z.string().max(100),
+    label: z.string().max(200).optional(),
+    capabilities: z.array(z.string()).optional(),
+    input_idr_per_m: z.number().nonnegative(),
+    output_idr_per_m: z.number().nonnegative(),
+    price_variable: z.boolean().optional(),
+  })
+  .loose();
+// Fixed-price chat models from Kilatin's public catalog. No key is sent.
+export async function catalog() {
+  const r = await fetch(catalogUrl, {
+    redirect: "error",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!r.ok) throw Error("Catalog unavailable");
+  const { models } = z.object({ models: z.array(entry) }).parse(await r.json());
+  return models
+    .filter(
+      (m) =>
+        !m.price_variable &&
+        (m.capabilities ?? ["chat"]).includes("chat") &&
+        m.input_idr_per_m + m.output_idr_per_m > 0,
+    )
+    .map((m) => ({
+      name: m.name,
+      label: m.label ?? m.name,
+      input: m.input_idr_per_m,
+      output: m.output_idr_per_m,
+    }));
+}
+// IDR per million tokens to integer micro-USD per million, rounded up after a margin.
+export const toMicroUsd = (idr: number, idrPerUsd: number, margin = 1.25) =>
+  Math.ceil((idr / idrPerUsd) * 1e6 * margin);
+
+export const configInput = z
+  .object({
+    enabled: z.boolean(),
+    key: z
+      .string()
+      .trim()
+      .regex(/^(sk-kilat-[\w-]{8,200})?$/)
+      .default(""),
+    model: z.string().min(1).max(100),
+    idrPerUsd: z.number().min(5000).max(50000),
+    settle: z.boolean().default(false),
+  })
+  .strict();
+// Saves the owner's settings. The key is kept when the field is left empty.
+export async function saveConfig(input: unknown) {
+  const c = configInput.parse(input);
+  const sql = await migrate();
+  const [row] = await sql`select data from runtime where name='gateway-config'`;
+  const previous = row?.data as Stored | undefined;
+  const key = c.key || previous?.key || "";
+  if (c.enabled && !key) throw Error("Key required");
+  const model = (await catalog()).find((m) => m.name === c.model);
+  if (!model) throw Error("Unknown model");
+  const validUntil = new Date(Date.now() + 30 * 86400000).toISOString();
+  const data: Stored = {
+    enabled: c.enabled,
+    key,
+    keyHint: key ? key.slice(-4) : "",
+    model: model.name,
+    prices: {
+      [model.name]: {
+        input: toMicroUsd(model.input, c.idrPerUsd),
+        output: toMicroUsd(model.output, c.idrPerUsd),
+        validUntil,
+      },
+    },
+    settle: c.settle,
+    idrPerUsd: c.idrPerUsd,
+    validUntil,
+    updated: new Date().toISOString(),
+  };
+  await sql`insert into runtime(name,data) values('gateway-config',${sql.json(data)})
+    on conflict(name) do update set data=excluded.data, updated=now()`;
+  return summary(data);
+}
+// What the owner sees in Settings. Never the key itself.
+export function summary(data?: Stored) {
+  return data
+    ? {
+        enabled: data.enabled,
+        keyHint: data.keyHint,
+        model: data.model,
+        idrPerUsd: data.idrPerUsd,
+        validUntil: data.validUntil,
+        settle: data.settle,
+      }
+    : null;
+}
+export async function configSummary() {
+  const sql = await migrate();
+  const [row] = await sql`select data from runtime where name='gateway-config'`;
+  return summary(row?.data as Stored | undefined);
 }

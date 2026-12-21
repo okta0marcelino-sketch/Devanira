@@ -16,6 +16,9 @@ sudo chown -R devanira-web:devanira-web .next/cache
 chmod -R o+rX "$release"
 previous=$(readlink -f "$root/current" || true)
 ln -sfn "$release" "$root/current.new" && mv -T "$root/current.new" "$root/current"
+# Keep the service units in step with the release.
+sudo install -m 644 ops/devanira-web.service ops/devanira-worker.service /etc/systemd/system/
+sudo systemctl daemon-reload
 sudo systemctl restart devanira-web devanira-worker
 sleep 3
 # The domain defaults to APP_ORIGIN in web.env, so a plain "bash ops/deploy.sh" works.

@@ -40,3 +40,12 @@ lib/gateway.ts implements the call path. It stays closed unless KILATIN_ENABLED=
 6. Allow worker egress to api.kilatin.store:443 only. To close the gateway again, unset KILATIN_ENABLED or KILATIN_API_KEY and restart the worker.
 
 Still unverified: Kilatin's real response format beyond the OpenAI-compatible error shape seen without a key, whether max_tokens is enforced, fallback billing, and invoice timing. No paid request was sent while building this.
+
+### Owner form (Settings › AI Kilatin)
+
+The owner can also configure the gateway on the website under Settings › AI Kilatin, without editing files on the server.
+- **Settings:** a switch, the API key, a fixed-price chat model from Kilatin's public catalog, the exchange rate in rupiah per US dollar and the settlement policy.
+- **Prices:** on save, the server fetches the public catalog and converts the model's IDR prices to micro-USD with a 25% margin, valid for 30 days. Save again to refresh them. Variable-price models are rejected.
+- **The key:** stored in PostgreSQL (`runtime` row `gateway-config`) and never returned to the browser. Only its last four characters are shown. Leaving the field empty keeps the saved key.
+- **Worker:** it reads this row before every model call and publishes its status every 30 seconds.
+- **Precedence:** if `KILATIN_API_KEY` or `KILATIN_ENABLED` is set in the worker environment, the environment wins and the form is ignored.

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { migrate, type Tx } from "./db";
 import { classify, render, Unsupported } from "./skills";
 import { brief, briefLanguage } from "./brief";
-import { complete, GatewayClosed, settings } from "./gateway";
+import { complete, GatewayClosed, loadConfig, settings } from "./gateway";
 import { notify, recapNotice, summary, type Message } from "./push";
 import { card, recapLanguage, stats } from "./recap";
 import { zoneOf } from "./brief";
@@ -150,6 +150,7 @@ export async function work() {
     if (steps < 4) throw new Unsupported("steps");
     if (task.mode === "expert" || kind === "unknown") {
       // Economy never leaves the host. Other modes use the metered gateway when open.
+      if (task.mode !== "economy") await loadConfig();
       if (task.mode === "economy" || !settings().open)
         throw new Unsupported("gateway");
       if (!(await record("running", "model"))) return true;

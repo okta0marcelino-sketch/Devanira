@@ -6,7 +6,12 @@ import { id, collections } from "../../../../lib/contracts";
 import { create, Problem, snapshot, transition } from "../../../../lib/tasks";
 import { usage } from "../../../../lib/budget";
 import { saveProfile } from "../../../../lib/agents";
-import { reported } from "../../../../lib/gateway";
+import {
+  catalog,
+  configSummary,
+  reported,
+  saveConfig,
+} from "../../../../lib/gateway";
 import { anyDevice, publicKey } from "../../../../lib/push";
 export const dynamic = "force-dynamic";
 const json = (data: unknown, status = 200) =>
@@ -66,6 +71,30 @@ async function route(
       return res;
     }
     const sql = await migrate();
+    if (resource === "gateway") {
+      if (get && !key)
+        return json({ ...(await reported()), config: await configSummary() });
+      if (get && key === "catalog") {
+        try {
+          return json(await catalog());
+        } catch {
+          throw new Problem("Catalog unavailable", 409);
+        }
+      }
+      if (post && !key) {
+        try {
+          return json(await saveConfig(await body(req)), 201);
+        } catch (e) {
+          if (e instanceof Problem) throw e;
+          if (e instanceof z.ZodError)
+            throw new Problem("Invalid settings", 400);
+          const m = e instanceof Error ? e.message : "";
+          if (m === "Key required") throw new Problem(m, 422);
+          if (m === "Unknown model") throw new Problem(m, 404);
+          throw new Problem("Catalog unavailable", 409);
+        }
+      }
+    }
     if (get && !key) {
       if (resource === "workspace")
         return json({
@@ -77,7 +106,6 @@ async function route(
       if (resource === "budget" || resource === "usage")
         return json(await usage(owner));
       if (resource === "models") return json((await reported()).models);
-      if (resource === "gateway") return json(await reported());
       if (
         [
           "tasks",

@@ -23,6 +23,9 @@ RestrictNamespaces=yes
 RestrictRealtime=yes
 RestrictSUIDSGID=yes
 LockPersonality=yes
+# Local tools need only the PostgreSQL socket. If you turn on the Kilatin
+# gateway, Web Push or FCM, change this to: AF_UNIX AF_INET AF_INET6
+# and limit outbound hosts at the firewall (see docs/PANDUAN-DEPLOY.md).
 RestrictAddressFamilies=AF_UNIX
 InaccessiblePaths=-/run/docker.sock -/var/run/docker.sock
 CapabilityBoundingSet=

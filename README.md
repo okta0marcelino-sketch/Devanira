@@ -21,7 +21,7 @@ The Git bundle contains the feature branch and its commit history. From a direct
 ```sh
 git clone --branch feature/devanira Devanira.bundle devanira
 cd devanira
-git remote set-url origin https://github.com/pololo11/devanira.git
+git remote set-url origin https://github.com/okta0marcelino-sketch/Devanira.git
 git remote -v
 git push -u origin feature/devanira
 ```

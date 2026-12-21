@@ -70,7 +70,8 @@
                       "poster",
                       "video",
                       "website",
-                      "table"
+                      "table",
+                      "brief"
                     ]
                   },
                   "mode": {
@@ -841,6 +842,12 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
+                  "routine": {
+                    "type": "string",
+                    "enum": [
+                      "brief"
+                    ]
+                  },
                   "when": {
                     "type": "string",
                     "format": "date-time",
@@ -850,12 +857,31 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80
+                  },
+                  "repeat": {
+                    "default": "once",
+                    "type": "string",
+                    "enum": [
+                      "once",
+                      "daily",
+                      "weekdays",
+                      "weekly"
+                    ]
+                  },
+                  "language": {
+                    "default": "en",
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "id"
+                    ]
                   }
                 },
                 "required": [
-                  "agent",
                   "when",
-                  "zone"
+                  "zone",
+                  "repeat",
+                  "language"
                 ],
                 "additionalProperties": false
               }

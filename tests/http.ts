@@ -130,6 +130,30 @@ assert.ok(run);
 assert.notEqual(run, collision.id);
 assert.equal((await call("tasks/" + run)).prompt, config.instructions);
 await call("automations/" + event.id, undefined, 200, "DELETE");
+const later = new Date(Date.now() + 86400000).toISOString();
+await call(
+  "automations",
+  { routine: "brief", agent: a.id, when: later, zone: "UTC" },
+  400,
+);
+await call(
+  "automations",
+  { routine: "brief", when: later, zone: "Mars/Base" },
+  400,
+);
+await call(
+  "automations",
+  { routine: "brief", when: later, zone: "UTC", repeat: "hourly" },
+  400,
+);
+const routine = await call(
+  "automations",
+  { routine: "brief", when: later, zone: "Asia/Jakarta", repeat: "weekly" },
+  201,
+);
+assert.equal(routine.data.repeat, "weekly");
+assert.equal(routine.data.approvedVersion, undefined);
+await call("automations/" + routine.id, undefined, 200, "DELETE");
 await call("agents/" + a.id, undefined, 200, "DELETE");
 assert.deepEqual(await call("models"), []);
 console.log(

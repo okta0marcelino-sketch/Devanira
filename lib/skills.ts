@@ -20,6 +20,8 @@ const file = (name: string, mime: string, text: string | Buffer) => ({
 export class Unsupported extends Error {}
 export function classify(prompt: string) {
   const rules: Record<string, RegExp> = {
+    brief:
+      /\b(daily brief|briefing|brief me|morning brief|ringkasan harian|brifing|rangkuman hari ini)\b/i,
     video: /\b(video|clip)\b/i,
     poster: /\b(poster|flyer|banner)\b/i,
     website: /\b(landing page|website|halaman web)\b/i,

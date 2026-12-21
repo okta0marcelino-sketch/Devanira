@@ -203,17 +203,26 @@ async function route(
           ).length
         )
           throw new Problem("Unknown project");
-        if ("agent" in input) {
+        if (resource === "automations") {
           const schedule = collections.automations.parse(input);
           new Intl.DateTimeFormat("en", { timeZone: schedule.zone });
+          if (Date.parse(schedule.when) <= Date.now())
+            throw new Problem("Choose a future time");
           return await sql.begin(async (q) => {
-            const [approved] =
-              await q`select version from records where owner=${owner} and collection='agents' and id=${schedule.agent} and data->>'active'='true' for update`;
-            if (!approved || Date.parse(schedule.when) <= Date.now())
-              throw new Problem("Choose an active agent and future time");
+            let approved: number | undefined;
+            if (schedule.agent) {
+              const [profile] =
+                await q`select version from records where owner=${owner} and collection='agents' and id=${schedule.agent} and data->>'active'='true' for update`;
+              if (!profile) throw new Problem("Choose an active agent");
+              approved = profile.version;
+            }
+            const data = {
+              ...schedule,
+              ...(approved === undefined ? {} : { approvedVersion: approved }),
+            };
             const [entry] =
-              await q`insert into records(owner,collection,data) values(${owner},'automations',${q.json({ ...schedule, approvedVersion: approved.version })}) returning id,data,version`;
-            await q`insert into audit(owner,subject,action) values(${owner},${entry.id},'schedule_once')`;
+              await q`insert into records(owner,collection,data) values(${owner},'automations',${q.json(data)}) returning id,data,version`;
+            await q`insert into audit(owner,subject,action) values(${owner},${entry.id},${schedule.repeat === "once" ? "schedule_once" : "schedule_" + schedule.repeat})`;
             return json(entry, 201);
           });
         }

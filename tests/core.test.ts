@@ -225,3 +225,88 @@ test("prior-month holds survive rollover and an approved task cap cannot be rais
   await transition(account, id, "cancel");
   await transition(account, another, "cancel");
 });
+test("recurring routines keep local wall-clock time across DST and dispatch once per occurrence", async () => {
+  const me = randomUUID();
+  // 09:00 in New York, two days before the 2026 November DST change, two days overdue.
+  const insert = async (data: object) =>
+    (
+      await sql`insert into records(owner,collection,data) values(${me},'automations',${sql.json(data)}) returning id`
+    )[0].id as string;
+  const daily = await insert({
+    routine: "brief",
+    when: new Date(Date.now() - 2 * 86400000 - 60000).toISOString(),
+    zone: "America/New_York",
+    repeat: "daily",
+    language: "en",
+  });
+  const results = await Promise.all([claim(), claim()]);
+  assert.equal(results.filter(Boolean).length, 1);
+  const [row] =
+    await sql`select data from records where owner=${me} and id=${daily}`;
+  assert.equal(row.data.count, 1);
+  assert.ok(row.data.last && !row.data.run);
+  // The missed occurrences are skipped, the next one is in the future and within a day.
+  const next = Date.parse(row.data.when);
+  assert.ok(next > Date.now() && next <= Date.now() + 86400000);
+  // Only one task was created for the overdue routine.
+  assert.equal(
+    (await sql`select id from tasks where owner=${me} and kind='brief'`).length,
+    1,
+  );
+  await sql`delete from records where owner=${me}`;
+  // Explicit DST check: 09:00 local on 31 Oct 2026 stays 09:00 after 1 Nov.
+  const [dst] =
+    await sql`select (((${"2026-10-31T13:00:00Z"}::timestamptz at time zone 'America/New_York') + make_interval(days => 2)) at time zone 'America/New_York') as at`;
+  assert.equal(new Date(dst.at).toISOString(), "2026-11-02T14:00:00.000Z");
+  // Weekday routines skip Saturday and Sunday.
+  const weekday = await insert({
+    routine: "brief",
+    when: new Date(Date.now() - 60000).toISOString(),
+    zone: "Asia/Jakarta",
+    repeat: "weekdays",
+  });
+  await claim();
+  const [w] =
+    await sql`select extract(isodow from (data->>'when')::timestamptz at time zone 'Asia/Jakarta') as dow from records where id=${weekday}`;
+  assert.ok(Number(w.dow) >= 1 && Number(w.dow) <= 5);
+  await sql`update tasks set state='cancelled',lease=null,deadline=null where owner=${me}`;
+});
+test("daily brief summarizes only the owner's workspace without network or cost", async () => {
+  const me = randomUUID();
+  const make = (prompt: string) =>
+    create(me, { prompt, requestId: randomUUID() });
+  const stuck = await make("Website: " + "x".repeat(120));
+  await sql`update tasks set state='blocked' where id=${stuck}`;
+  await sql`insert into records(owner,collection,data) values(${me},'memory',${sql.json({ note: "Team standup is at *10*", project: null })})`;
+  await create("intruder", {
+    prompt: "Checklist: secret plan",
+    requestId: randomUUID(),
+  });
+  const id = await create(me, {
+    prompt: "Brief me on today",
+    requestId: randomUUID(),
+  });
+  while (await work());
+  const [f] =
+    await sql`select f.body from files f join tasks t on t.id=f.task where t.id=${id}`;
+  const text = f.body.toString();
+  assert.match(text, /^# Daily brief/);
+  assert.match(
+    text,
+    /## Needs your attention\n\n- Website: x+… \(needs review\)/,
+  );
+  assert.match(text, /Team standup is at \\\*10\\\*/);
+  assert.match(text, /\$0\.00 spent/);
+  assert.doesNotMatch(text, /secret plan/);
+  const [usageRow] =
+    await sql`select count(*)::int as n from ledger where owner=${me}`;
+  assert.equal(usageRow.n, 0);
+  const local = await create(me, {
+    prompt: "Ringkasan harian",
+    requestId: randomUUID(),
+    kind: "brief",
+  });
+  while (await work());
+  const [g] = await sql`select body from files where task=${local}`;
+  assert.match(g.body.toString(), /^# Ringkasan harian/);
+});

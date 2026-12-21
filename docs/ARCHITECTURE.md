@@ -14,6 +14,10 @@ A private, single-owner installation starts with a Next.js App Router shell and 
 
 Each profile can invoke one fixed local transformation with no memory and a zero budget. Saving a revision exercises the test input and the proposed instructions. The API requires both renders to produce the same set of nonempty filenames. The server serializes revisions per family. A revision receives a separate ID and requires explicit activation against that version. A one-time schedule stores the approved ID and version. The worker locks the matching schedule and approved profile while creating its task. Deleting a profile revokes its pending schedules. Already dispatched tasks need separate cancellation.
 
+## Routines and daily brief
+
+A schedule runs either an approved agent version or the built-in brief routine. It repeats once, daily, on weekdays or weekly. The worker locks the schedule row, creates one task and moves the next run in the same transaction. The next time keeps the local wall-clock time of the schedule's IANA zone, so DST changes do not shift it. Missed occurrences are skipped. The brief reads only the owner's tasks, schedules, personal memory and ledger. It escapes owner text for Markdown, has no network path and uses no budget. Deleting a schedule stops future runs.
+
 ## Clients
 
 Web uses local text drafts and a versioned service worker that excludes API responses. The native Flutter app uses the same task identifiers and bearer API, encrypted storage, adaptive panes, and polling. Native apps must connect to a trusted deployment over HTTPS. Capture is a separate SDK-only Android utility without networking. watchOS source models draft handoff and status over WatchConnectivity. It still needs an Xcode companion target and paired phone bridge. OpenAPI is generated from schemas plus operation declarations. The Flutter client uses generated route constants and hand-written transport.

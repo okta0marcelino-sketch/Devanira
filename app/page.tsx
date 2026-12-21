@@ -37,6 +37,7 @@ import {
   Plus,
   TriangleAlert,
   Info,
+  Sparkles,
 } from "lucide-react";
 import type { Entry, FileInfo, Snapshot, Task } from "../lib/contracts";
 import { labels, examples } from "./strings";
@@ -483,6 +484,7 @@ export default function Workspace() {
             <X />
           </button>
         )}
+        {store && today(store)}
         <div className="suggest">
           <div className="subhead">
             {t("examples")}
@@ -512,6 +514,98 @@ export default function Workspace() {
               );
             })}
           </div>
+        </div>
+      </section>
+    );
+  }
+  function today(data: Snapshot) {
+    const isBrief = (r: Task) => r.kind === "brief" || r.detail === "brief";
+    const count = (states: string[]) =>
+      data.tasks.filter((r) => states.includes(r.state) && !isBrief(r)).length;
+    const review = count(["blocked", "failed", "paused"]);
+    const working = count(["queued", "planning", "running", "validating"]);
+    const finished = data.tasks.filter(
+      (r) =>
+        r.state === "completed" &&
+        !isBrief(r) &&
+        Date.now() - Date.parse(r.created) < 86400000,
+    ).length;
+    const next = data.automations
+      .filter((e) => !e.data.run && !e.data.error && e.data.when)
+      .sort((a, b) => Date.parse(a.data.when!) - Date.parse(b.data.when!))[0];
+    const routine = data.automations.some((e) => e.data.routine === "brief");
+    const latest = data.tasks.find(
+      (r) => isBrief(r) && r.state === "completed",
+    );
+    return (
+      <section className="today" aria-labelledby="today">
+        <div className="subhead">
+          <span id="today">{t("today")}</span>
+          <button
+            className="link"
+            disabled={busy}
+            onClick={() => send(t("brief"), "brief", true)}
+          >
+            <Sparkles />
+            {t("briefNow")}
+          </button>
+        </div>
+        {review + working + finished ? (
+          <div className="stats">
+            {review > 0 && (
+              <button className="stat attention" onClick={() => go("tasks")}>
+                <strong>{review}</strong>
+                {t("needsYou")}
+              </button>
+            )}
+            {working > 0 && (
+              <button className="stat" onClick={() => go("tasks")}>
+                <strong>{working}</strong>
+                {t("working")}
+              </button>
+            )}
+            {finished > 0 && (
+              <button className="stat" onClick={() => go("files")}>
+                <strong>{finished}</strong>
+                {t("doneToday")}
+              </button>
+            )}
+          </div>
+        ) : (
+          !routine && <p>{t("allClear")}</p>
+        )}
+        <div className="actions">
+          {next && (
+            <button className="row" onClick={() => go("automations")}>
+              <Clock3 />
+              <span>
+                {t("nextUp")} ·{" "}
+                {next.data.routine
+                  ? t("brief")
+                  : data.agents.find((a) => a.id === next.data.agent)?.data
+                      .name}
+                <small>
+                  {date(next.data.when!)} · {t(next.data.repeat ?? "once")}
+                </small>
+              </span>
+            </button>
+          )}
+          {latest && (
+            <button className="row" onClick={() => go("tasks/" + latest.id)}>
+              <FileText />
+              <span>
+                {t("latest")}
+                <small>{date(latest.created)}</small>
+              </span>
+              <ArrowUpRight />
+            </button>
+          )}
+          {!routine && (
+            <button className="secondary" onClick={() => go("automations")}>
+              <Plus />
+              {t("setupBrief")}
+            </button>
+          )}
         </div>
       </section>
     );
@@ -831,62 +925,99 @@ export default function Workspace() {
             ))}
           </>
         );
-      case "automations":
+      case "automations": {
+        const morning = new Date();
+        morning.setDate(morning.getDate() + 1);
+        morning.setHours(7, 30, 0, 0);
+        const local = new Date(
+          morning.getTime() - morning.getTimezoneOffset() * 60000,
+        )
+          .toISOString()
+          .slice(0, 16);
         return (
           <>
-            {active.length ? (
-              <form
-                onSubmit={submit((f) =>
-                  mutate("automations", {
-                    agent: f.get("agent"),
-                    when: new Date(String(f.get("when"))).toISOString(),
-                    zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-                  }),
-                )}
-              >
-                <label>
+            <p>{t("routines")}</p>
+            <form
+              onSubmit={submit((f) => {
+                const source = String(f.get("source"));
+                mutate("automations", {
+                  ...(source === "brief"
+                    ? { routine: "brief" }
+                    : { agent: source }),
+                  when: new Date(String(f.get("when"))).toISOString(),
+                  zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                  repeat: f.get("repeat"),
+                  language: lang ? "id" : "en",
+                });
+              })}
+            >
+              <label>
+                {t("routine")}
+                <select name="source">
+                  <option value="brief">{t("brief")}</option>
+                  {active.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.data.name} · v{e.version}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t("repeat")}
+                <select name="repeat" defaultValue="daily">
+                  {["once", "daily", "weekdays", "weekly"].map((k) => (
+                    <option key={k} value={k}>
+                      {t(k)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {Intl.DateTimeFormat().resolvedOptions().timeZone}
+                <input
+                  required
+                  type="datetime-local"
+                  name="when"
+                  defaultValue={local}
+                />
+              </label>
+              <button className="primary">{t("schedule")}</button>
+            </form>
+            {!active.length && (
+              <p>
+                {t("first")}{" "}
+                <button className="link" onClick={() => go("agents")}>
                   {t("agents")}
-                  <select name="agent">
-                    {active.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.data.name} · v{e.version}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  {Intl.DateTimeFormat().resolvedOptions().timeZone}
-                  <input required type="datetime-local" name="when" />
-                </label>
-                <button className="primary">{t("schedule")}</button>
-              </form>
-            ) : (
-              <>
-                <p>{t("first")}</p>
-                <button className="primary" onClick={() => go("agents")}>
-                  {t("agents")}
+                  <ArrowUpRight />
                 </button>
-              </>
+              </p>
             )}
             {data.automations.map((e) => (
               <div className="row" key={e.id}>
                 <span>
-                  {data.agents.find((a) => a.id === e.data.agent)?.data.name}
-                  <small>{date(e.data.when!)}</small>
+                  {e.data.routine
+                    ? t("brief")
+                    : data.agents.find((a) => a.id === e.data.agent)?.data.name}
+                  <small>
+                    {t(e.data.repeat ?? "once")} · {date(e.data.when!)}
+                    {e.data.count ? " · " + e.data.count + " " + t("runs") : ""}
+                  </small>
                   {e.data.error && <strong role="alert">{t("failed")}</strong>}
                 </span>
-                {e.data.run ? (
-                  <button onClick={() => go("tasks/" + e.data.run)}>
+                {(e.data.run || e.data.last) && (
+                  <button
+                    onClick={() => go("tasks/" + (e.data.run || e.data.last))}
+                  >
                     {t("tasks")}
                     <ArrowUpRight />
                   </button>
-                ) : (
-                  remove("automations", e)
                 )}
+                {!e.data.run && remove("automations", e)}
               </div>
             ))}
           </>
         );
+      }
       case "usage": {
         const used = data.usage.held + data.usage.spent;
         const fraction = used / data.usage.limit;

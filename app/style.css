@@ -546,6 +546,79 @@ li {
 [dir="rtl"] .link svg {
   transform: scaleX(-1);
 }
+.today {
+  margin-top: 1.6rem;
+  text-align: start;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 0.4rem 0.9rem 0.8rem;
+  background: color-mix(in srgb, var(--surface) 70%, var(--canvas));
+}
+.today .subhead {
+  margin-top: 0.4rem;
+}
+.today .link {
+  color: var(--primary);
+  gap: 0.35rem;
+  min-height: 44px;
+}
+.today p {
+  color: var(--muted);
+  margin: 0.3rem 0.3rem 0.6rem;
+}
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.4rem 0 0.6rem;
+}
+.stat {
+  display: flex;
+  gap: 0.45rem;
+  align-items: baseline;
+  min-height: 44px;
+  padding: 0.5rem 0.85rem;
+  border-radius: 12px;
+  background: var(--tint);
+  color: var(--text);
+  font-size: 0.92rem;
+}
+.stat strong {
+  font: 600 1.25rem/1 var(--serif);
+  color: var(--primary);
+}
+.stat.attention {
+  background: var(--soft);
+}
+.stat.attention strong {
+  color: var(--maroon);
+}
+.today .actions {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+.today .row {
+  margin: 0;
+  justify-content: flex-start;
+  min-height: 3.2rem;
+  padding-block: 0.55rem;
+}
+.today .row > span {
+  margin-inline-start: 0;
+}
+.today .row > svg:last-child {
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+.today .row:last-of-type {
+  border-bottom: 0;
+}
+.today .secondary {
+  margin-top: 0.5rem;
+  align-self: flex-start;
+  gap: 0.4rem;
+}
 @media (max-width: 63.99rem) {
   .shell {
     display: block;
@@ -729,7 +802,8 @@ li {
     width: 100%;
     padding-inline-start: 0.3rem;
   }
-  .toolbar .divider, .toolbar .spacer {
+  .toolbar .divider,
+  .toolbar .spacer {
     display: none;
   }
   .toolbar .send {

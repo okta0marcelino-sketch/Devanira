@@ -99,6 +99,12 @@ Cara ini memakai konsol VNC dari penyedia VPS, misalnya Contabo. Layar yang munc
    Tidak perlu `tmux`. Konsol VNC tetap berjalan di server walau bVNC ditutup. Sambungkan lagi untuk melihat hasilnya.
 5. **Ambil kunci ruang kerja.** Lanjutkan ke langkah 6. Kunci tidak bisa disalin dari konsol VNC, jadi tulis atau foto layarnya, lalu simpan di pengelola sandi.
 
+Email boleh dilewati kalau tanda `@` tidak bisa diketik. Sertifikat HTTPS tetap dibuat dan diperpanjang otomatis, hanya tanpa email pemberitahuan:
+
+```
+bash d/ops/install.sh devanira.domainanda.com
+```
+
 Tips bVNC:
 - Kalau `@`, `|` atau `~` muncul sebagai karakter lain, coba keyboard Gboard. Bisa juga dari menu bVNC: **Input mode** atau **Keyboard layout**, pilih layout US.
 - Perbesar layar dengan dua jari supaya teks terbaca.
@@ -166,7 +172,7 @@ Kalau muncul `getcwd() failed`, folder tempat Anda berada sudah dihapus. Ketik `
 Installer menolak berjalan kalau server sudah menjalankan aplikasi lain (situs nginx lain, Node.js selain versi 24, atau port lain yang terbuka). Alasannya, installer mengganti Node.js, mengubah nginx, dan menyalakan firewall, sehingga aplikasi lain bisa berhenti. Pakai VPS baru khusus Devanira. Kalau Anda yakin aplikasi lain boleh terdampak, jalankan:
 
 ```
-DEVANIRA_FORCE=1 bash d/ops/install.sh devanira.domainanda.com emailanda@gmail.com
+bash d/ops/install.sh devanira.domainanda.com --force
 ```
 
 ## Kalau ada masalah

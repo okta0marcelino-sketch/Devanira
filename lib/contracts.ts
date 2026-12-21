@@ -11,6 +11,8 @@ export const kinds = [
   "brief",
   "recap",
 ] as const;
+// Office staff. Each role answers through the metered AI gateway with its own brief.
+export const roles = ["it", "cs", "marketing"] as const;
 export const request = z
   .object({
     requestId: id,
@@ -19,6 +21,9 @@ export const request = z
     mode: z.enum(["auto", "economy", "expert"]).default("auto"),
     project: id.nullable().default(null),
     attachment: z.string().max(32000).nullable().default(null),
+    role: z.enum(roles).nullable().default(null),
+    // A completed task whose text results the staff member works from.
+    source: id.nullable().default(null),
   })
   .strict();
 export const project = z
@@ -73,6 +78,8 @@ export type Task = {
   project: string | null;
   mode: string;
   attachment?: string | null;
+  role?: (typeof roles)[number] | null;
+  source?: string | null;
 };
 export type FileInfo = {
   id: string;

@@ -920,3 +920,117 @@ test("owner-saved Kilatin settings open the gateway, keep the key write-only and
   );
   assert.equal(auths.length, 1);
 });
+test("office staff use their brief, marketing promotes an owned result and stays closed without AI", async (t) => {
+  const keys = [
+    "KILATIN_ENABLED",
+    "KILATIN_API_KEY",
+    "KILATIN_PRICES",
+    "KILATIN_MODEL",
+    "KILATIN_SETTLE",
+    "KILATIN_TASK_CAP",
+  ];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  t.after(() => {
+    for (const k of keys)
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+  });
+  for (const k of keys) delete process.env[k];
+  const me = randomUUID();
+  const source = await create(me, {
+    prompt: "Checklist: Kue lapis legit, Bolu pandan, Pesan H-2",
+    requestId: randomUUID(),
+  });
+  while (await work());
+  const pending = await create(me, {
+    prompt: "Checklist: belum jalan",
+    requestId: randomUUID(),
+  });
+  const stranger = await create("someone-else", {
+    prompt: "Checklist: rahasia",
+    requestId: randomUUID(),
+  });
+  while (await work());
+  await sql`update tasks set state='queued' where id=${pending}`;
+  const promote = (src: string, role: string | null = "marketing") =>
+    create(me, {
+      prompt: "Buat promosi soft selling",
+      role,
+      source: src,
+      requestId: randomUUID(),
+    });
+  await assert.rejects(promote(stranger), /Source unavailable/);
+  await assert.rejects(promote(pending), /Source unavailable/);
+  await assert.rejects(promote(source, null), /Choose a staff role/);
+  await assert.rejects(
+    create(me, { prompt: "x", role: "hr", requestId: randomUUID() }),
+  );
+  // Without AI the staff task is blocked, not answered locally.
+  const closed = await promote(source);
+  while (await work());
+  assert.deepEqual(
+    (await sql`select state, detail from tasks where id=${closed}`)[0],
+    { state: "blocked", detail: "gateway" },
+  );
+  process.env.KILATIN_ENABLED = "1";
+  process.env.KILATIN_API_KEY = "sk-kilat-synthetic-fixture";
+  process.env.KILATIN_PRICES = JSON.stringify({
+    "gpt-4o-mini": {
+      input: 300000,
+      output: 1200000,
+      validUntil: "2099-01-01T00:00:00Z",
+    },
+  });
+  const bodies: { system: string; user: string }[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (_url: string, opts: RequestInit) => {
+      const b = JSON.parse(String(opts.body));
+      bodies.push({
+        system: b.messages[0].content,
+        user: b.messages[1].content,
+      });
+      return Response.json({
+        model: b.model,
+        choices: [{ message: { content: "## Caption Instagram\nHalo." } }],
+        usage: { prompt_tokens: 5, completion_tokens: 2 },
+      });
+    },
+  );
+  const id = await promote(source);
+  while (await work());
+  assert.deepEqual((await sql`select state from tasks where id=${id}`)[0], {
+    state: "completed",
+  });
+  const [file] = await sql`select name, body from files where task=${id}`;
+  assert.equal(file.name, "promosi.md");
+  assert.match(bodies[0].system, /soft selling/);
+  assert.match(bodies[0].system, /Never invent prices/);
+  assert.match(
+    bodies[0].user,
+    /<attachment>[\s\S]*Permintaan asal: Checklist: Kue lapis legit[\s\S]*- \[ \] Bolu pandan/,
+  );
+  assert.doesNotMatch(bodies[0].user, /rahasia/);
+  // IT and CS use their own briefs and write answer.md.
+  const it = await create(me, {
+    prompt: "Wi-Fi kantor putus-putus",
+    role: "it",
+    requestId: randomUUID(),
+  });
+  const cs = await create(me, {
+    prompt: "Pelanggan komplain pesanan telat",
+    role: "cs",
+    requestId: randomUUID(),
+  });
+  while (await work());
+  assert.match(
+    bodies[1].system + bodies[2].system,
+    /IT support specialist[\s\S]*customer service specialist|customer service specialist[\s\S]*IT support specialist/,
+  );
+  for (const x of [it, cs])
+    assert.equal(
+      (await sql`select name from files where task=${x}`)[0].name,
+      "answer.md",
+    );
+});

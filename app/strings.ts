@@ -47,6 +47,49 @@ export const labels = {
     "AI nonaktif hingga harga dan batas Kilatin diverifikasi. Coba contoh lokal dalam mode Otomatis.",
   ],
   notifications: ["Notifications", "Notifikasi"],
+  office: ["Office", "Kantor"],
+  officeAbout: [
+    "Your AI staff. Each one answers with its own expertise through the AI gateway, and every result opens right here.",
+    "Staf AI Anda. Masing-masing menjawab sesuai keahliannya lewat AI Kilatin, dan setiap hasil langsung bisa dibuka di sini.",
+  ],
+  officeNeedsAi: [
+    "Staff need AI. Turn it on in",
+    "Staf membutuhkan AI. Nyalakan di",
+  ],
+  staff_it: ["IT Support", "IT Support"],
+  staff_cs: ["Customer Service", "Customer Service"],
+  staff_marketing: ["Marketing", "Marketing"],
+  staffAbout_it: [
+    "Fixes devices, networks, accounts and apps step by step.",
+    "Membantu masalah perangkat, jaringan, akun, dan aplikasi langkah demi langkah.",
+  ],
+  staffAbout_cs: [
+    "Drafts warm, ready-to-send replies for customers.",
+    "Menyusun balasan pelanggan yang ramah dan siap kirim.",
+  ],
+  staffAbout_marketing: [
+    "Soft-selling copy for Instagram, WhatsApp and Threads, without hard pressure or made-up claims.",
+    "Materi soft selling untuk Instagram, WhatsApp, dan Threads, tanpa paksaan atau klaim yang dikarang.",
+  ],
+  staffHint_it: [
+    "Example: The office printer shows offline on two laptops.",
+    "Contoh: Printer kantor terbaca offline di dua laptop.",
+  ],
+  staffHint_cs: [
+    "Example: A customer says their order is three days late.",
+    "Contoh: Pelanggan bilang pesanannya terlambat tiga hari.",
+  ],
+  staffHint_marketing: [
+    "Example: Promote our homemade lapis legit for Christmas orders.",
+    "Contoh: Promosikan kue lapis legit buatan rumah untuk pesanan Natal.",
+  ],
+  askStaff: ["Your request", "Permintaan Anda"],
+  sendStaff: ["Send to staff", "Kirim ke staf"],
+  promote: ["Promote", "Promosikan"],
+  promotePrompt: [
+    "Create soft-selling promotion material from this result.",
+    "Buat materi promosi soft selling dari hasil ini.",
+  ],
   aiTitle: ["AI Kilatin", "AI Kilatin"],
   aiAbout: [
     "Expert and open questions go to one Kilatin model. Every request reserves its worst-case cost within the $5 monthly limit first. Memory is never sent.",

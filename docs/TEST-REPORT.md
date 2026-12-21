@@ -61,3 +61,14 @@ npm test passed 14 tests. The push case rejects plain HTTP, metadata IP, look-al
 npm test passed 16 tests. The native push case generated an RSA service account, verified the RS256 JWT signature and claims sent to the token endpoint, used one OAuth exchange for six sends, checked the HTTP v1 URL, bearer token, counts-only notification, collapse keys and APNs category, skipped devices without credentials and removed an UNREGISTERED token. The recap case rendered a 1080 × 1920 PNG and checked rank, a three-day streak in the owner's zone, focus counts, the privacy receipt and the absence of task text, then showed that a missed yesterday resets the streak. npm run test:http and npm run e2e passed with zero axe violations. The home baseline was regenerated because the Today panel now has the recap entry. In Chromium, My week produced the card and a Share button.
 
 Flutter 3.50.3 was installed in this session. flutter analyze reported no issues. flutter test passed six tests, including the device registration contract, iPad detection, notification task routing and the Indonesian recap and notification settings UI. The two deprecated firebase_messaging token calls are suppressed with an explanation. No APK or iOS build was produced here because there is no Android SDK, Xcode or Firebase project. python3 tests/apple.py passed after the entitlement and background mode changes. The watchOS notification scene was not compiled. No physical phone, tablet or watch received a notification.
+
+## Office staff and inline results · 21 Dec
+
+npm test passed 18 tests. The office case checks:
+- the source must be owned, completed and paired with a staff role, and an unknown role is rejected;
+- staff tasks block when AI is off;
+- the marketing brief demands soft selling and forbids invented prices;
+- the source task's prompt and text results reach the model as an attachment, and another owner's text never does;
+- marketing writes promosi.md, while IT and CS write answer.md with their own briefs.
+
+npm run e2e passed with zero axe violations after its checklist assertion moved from raw text to rendered checkboxes. npm run test:http passed. The home baseline was regenerated because the navigation now includes Office. Screenshots confirmed the rendered checklist, the CSV table, the sandboxed website preview, the Office page and a promotion task blocked while AI is off.

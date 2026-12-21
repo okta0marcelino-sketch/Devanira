@@ -134,7 +134,7 @@ async function route(
       }
       if (key && get) {
         const [task] =
-          await sql`select id,prompt,kind,project,attachment,state,detail,mode,created from tasks where owner=${owner} and id=${key}`;
+          await sql`select id,prompt,kind,project,attachment,role,source,state,detail,mode,created from tasks where owner=${owner} and id=${key}`;
         if (!task) throw new Problem("Not found", 404);
         if (action === "events") {
           let seq = z.coerce

@@ -41,11 +41,16 @@ import {
   Bell,
   Flame,
   Share2,
+  Briefcase,
+  Megaphone,
+  Headset,
+  Wrench,
 } from "lucide-react";
 import type { Entry, FileInfo, Snapshot, Task } from "../lib/contracts";
 import { labels, examples } from "./strings";
 const nav = {
   home: House,
+  office: Briefcase,
   tasks: ListChecks,
   projects: FolderClosed,
   agents: Bot,
@@ -106,7 +111,116 @@ function usePref(key: string, initial: string) {
     },
   ] as const;
 }
-function Preview({ id }: { id: string }) {
+// Inline Markdown without HTML injection: headings, lists, checkboxes, bold and code.
+function inline(text: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  const re = /\*\*([^*]+)\*\*|`([^`]+)`/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  const plain = (s: string) => s.replace(/\\([\\`*_[\]<>#|])/g, "$1");
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push(plain(text.slice(last, m.index)));
+    out.push(
+      m[1] ? (
+        <strong key={m.index}>{plain(m[1])}</strong>
+      ) : (
+        <code key={m.index}>{m[2]}</code>
+      ),
+    );
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push(plain(text.slice(last)));
+  return out;
+}
+function Markdown({ text }: { text: string }) {
+  const blocks: ReactNode[] = [];
+  let list: { ordered: boolean; items: ReactNode[] } | null = null;
+  let para: string[] = [];
+  const flush = () => {
+    if (para.length) {
+      blocks.push(<p key={blocks.length}>{inline(para.join(" "))}</p>);
+      para = [];
+    }
+    if (list) {
+      const Tag = list.ordered ? "ol" : "ul";
+      blocks.push(<Tag key={blocks.length}>{list.items}</Tag>);
+      list = null;
+    }
+  };
+  for (const raw of text.replace(/\r/g, "").split("\n")) {
+    const line = raw.trimEnd();
+    const heading = /^(#{1,4})\s+(.*)$/.exec(line);
+    const task = /^\s*[-*]\s+\[( |x|X)\]\s+(.*)$/.exec(line);
+    const bullet = /^\s*[-*]\s+(.*)$/.exec(line);
+    const number = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+    if (!line.trim()) flush();
+    else if (heading) {
+      flush();
+      const H = (["h2", "h3", "h4", "h4"] as const)[heading[1].length - 1];
+      blocks.push(<H key={blocks.length}>{inline(heading[2])}</H>);
+    } else if (task || bullet || number) {
+      if (para.length) flush();
+      const ordered = !!number && !bullet;
+      if (!list || list.ordered !== ordered) {
+        flush();
+        list = { ordered, items: [] };
+      }
+      list.items.push(
+        <li key={list.items.length} className={task ? "check" : undefined}>
+          {task && (
+            <input
+              type="checkbox"
+              disabled
+              checked={task[1] !== " "}
+              aria-label={task[2]}
+            />
+          )}
+          {inline(task ? task[2] : bullet ? bullet[1] : number![1])}
+        </li>,
+      );
+    } else {
+      if (list) flush();
+      para.push(line.trim());
+    }
+  }
+  flush();
+  return (
+    <div className="markdown" dir="auto">
+      {blocks}
+    </div>
+  );
+}
+// RFC 4180 style: quoted fields, doubled quotes, leading BOM.
+function csvRows(text: string) {
+  const rows: string[][] = [];
+  let row: string[] = [],
+    cell = "",
+    quoted = false;
+  const src = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (quoted) {
+      if (c === '"' && src[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && src[i + 1] === "\n") i++;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = "";
+    } else cell += c;
+  }
+  if (cell || row.length) rows.push([...row, cell]);
+  return rows.slice(0, 200);
+}
+function Preview({ id, mime }: { id: string; mime: string }) {
   const [text, set] = useState("");
   useEffect(() => {
     fetch(url + "artifacts/" + id + "?preview")
@@ -114,6 +228,43 @@ function Preview({ id }: { id: string }) {
       .then(set)
       .catch(() => set(""));
   }, [id]);
+  if (!text) return null;
+  if (mime === "text/markdown") return <Markdown text={text} />;
+  if (mime === "text/csv") {
+    const [head, ...body] = csvRows(text);
+    return (
+      <div className="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              {head?.map((h, i) => (
+                <th key={i}>{h.replace(/^'/, "")}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {body.map((r, i) => (
+              <tr key={i}>
+                {r.map((c, j) => (
+                  <td key={j}>{c.replace(/^'/, "")}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+  // No scripts, no same-origin access, no forms: the page is shown, never run.
+  if (mime === "text/html")
+    return (
+      <iframe
+        className="sitepreview"
+        sandbox=""
+        srcDoc={text}
+        title="Website preview"
+      />
+    );
   return <pre dir="auto">{text}</pre>;
 }
 type KilatinModel = {
@@ -462,15 +613,22 @@ export default function Workspace() {
       action.current = false;
     }
   }
-  function send(prompt = draft, kind = "auto", agent = false) {
+  function send(
+    prompt = draft,
+    kind = "auto",
+    agent = false,
+    role: string | null = null,
+    source: string | null = null,
+  ) {
     if (!prompt.trim()) return;
     perform(async () => {
       const payload = {
         prompt,
         kind,
-        mode: kind === "auto" ? mode : "auto",
-        attachment: kind === "auto" ? upload?.text : null,
-        project: agent ? null : project || null,
+        mode: kind === "auto" && !role ? mode : "auto",
+        attachment: kind === "auto" && !role ? upload?.text : null,
+        project: agent || role ? null : project || null,
+        ...(role ? { role, source } : {}),
       };
       const content = JSON.stringify(payload);
       if (!key.current.startsWith(content))
@@ -553,8 +711,8 @@ export default function Workspace() {
         <nav aria-label={t("workspace")}>
           {Object.entries(nav).map(([k, Icon], i) => (
             <Fragment key={k}>
-              {i === 3 && <div className="groupLabel">{t("workspace")}</div>}
-              {i === 7 && <div className="push" />}
+              {i === 4 && <div className="groupLabel">{t("workspace")}</div>}
+              {i === 8 && <div className="push" />}
               <button
                 aria-current={k === page ? "page" : undefined}
                 onClick={() => go(k)}
@@ -943,10 +1101,17 @@ export default function Workspace() {
         {preview && f.mime === "video/mp4" && (
           <video controls src={url + "artifacts/" + f.id + "?preview"} />
         )}
+        {preview && f.mime === "image/svg+xml" && f.name !== "poster.svg" && (
+          <img
+            className="preview"
+            src={url + "artifacts/" + f.id + "?preview"}
+            alt={f.name}
+          />
+        )}
         {preview &&
-          ["text/markdown", "text/plain", "text/csv"].includes(f.mime) && (
-            <Preview id={f.id} />
-          )}
+          ["text/markdown", "text/plain", "text/csv", "text/html"].includes(
+            f.mime,
+          ) && <Preview id={f.id} mime={f.mime} />}
         <a className="row" download href={url + "artifacts/" + f.id}>
           <FileText />
           <span>
@@ -1016,6 +1181,11 @@ export default function Workspace() {
           <ArrowLeft />
           {t("tasks")}
         </button>
+        {task.role && (
+          <span className={"rolebadge r-" + task.role}>
+            {t("staff_" + task.role)}
+          </span>
+        )}
         <h1 dir="auto">{task.prompt}</h1>
         {status(task.state)}
         {task.detail && <p>{t(task.detail)}</p>}
@@ -1036,6 +1206,18 @@ export default function Workspace() {
           >
             {t("revise")}
           </button>
+          {task.state === "completed" && task.role !== "marketing" && (
+            <button
+              className="secondary"
+              disabled={busy}
+              onClick={() =>
+                send(t("promotePrompt"), "auto", false, "marketing", task.id)
+              }
+            >
+              <Megaphone />
+              {t("promote")}
+            </button>
+          )}
           {actions.map((a) => (
             <button
               className="secondary"
@@ -1109,6 +1291,77 @@ export default function Workspace() {
     }
     const active = data.agents.filter((e) => e.data.active);
     switch (page) {
+      case "office": {
+        const staff = [
+          ["it", Wrench],
+          ["cs", Headset],
+          ["marketing", Megaphone],
+        ] as const;
+        return (
+          <>
+            <p>{t("officeAbout")}</p>
+            {!data.gateway?.open && (
+              <p role="status" className="status blocked">
+                <TriangleAlert aria-hidden />
+                {t("officeNeedsAi")}{" "}
+                <button className="link" onClick={() => go("settings")}>
+                  {t("aiTitle")}
+                  <ArrowUpRight />
+                </button>
+              </p>
+            )}
+            {staff.map(([role, Icon]) => {
+              const recent = data.tasks
+                .filter((r) => r.role === role)
+                .slice(0, 3);
+              return (
+                <section className={"record staff r-" + role} key={role}>
+                  <div className="stafftitle">
+                    <span className="tile">
+                      <Icon />
+                    </span>
+                    <span>
+                      <strong>{t("staff_" + role)}</strong>
+                      <small>{t("staffAbout_" + role)}</small>
+                    </span>
+                  </div>
+                  <form
+                    onSubmit={submit((f) =>
+                      send(String(f.get("ask") ?? ""), "auto", false, role),
+                    )}
+                  >
+                    <label>
+                      {t("askStaff")}
+                      <textarea
+                        name="ask"
+                        required
+                        maxLength={8000}
+                        placeholder={t("staffHint_" + role)}
+                      />
+                    </label>
+                    <button className="primary" disabled={busy}>
+                      {t("sendStaff")}
+                    </button>
+                  </form>
+                  {recent.map((r) => (
+                    <button
+                      key={r.id}
+                      className="row"
+                      onClick={() => go("tasks/" + r.id)}
+                    >
+                      <span className="title">
+                        {r.prompt.slice(0, 80)}
+                        <small>{date(r.created)}</small>
+                      </span>
+                      {status(r.state)}
+                    </button>
+                  ))}
+                </section>
+              );
+            })}
+          </>
+        );
+      }
       case "tasks":
         return tasks(data);
       case "files":

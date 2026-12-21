@@ -39,6 +39,8 @@ import {
   Info,
   Sparkles,
   Bell,
+  Flame,
+  Share2,
 } from "lucide-react";
 import type { Entry, FileInfo, Snapshot, Task } from "../lib/contracts";
 import { labels, examples } from "./strings";
@@ -605,7 +607,22 @@ export default function Workspace() {
       : t("gateway");
   }
   function today(data: Snapshot) {
-    const isBrief = (r: Task) => r.kind === "brief" || r.detail === "brief";
+    const isBrief = (r: Task) =>
+      ["brief", "recap"].includes(r.kind) ||
+      ["brief", "recap"].includes(r.detail);
+    // Consecutive local days with at least one finished task. Today may still be empty.
+    const days = new Set(
+      data.tasks
+        .filter((r) => r.state === "completed" && !isBrief(r))
+        .map((r) => new Date(r.created).toDateString()),
+    );
+    const cursor = new Date();
+    if (!days.has(cursor.toDateString())) cursor.setDate(cursor.getDate() - 1);
+    let streak = 0;
+    while (days.has(cursor.toDateString())) {
+      streak++;
+      cursor.setDate(cursor.getDate() - 1);
+    }
     const count = (states: string[]) =>
       data.tasks.filter((r) => states.includes(r.state) && !isBrief(r)).length;
     const review = count(["blocked", "failed", "paused"]);
@@ -621,7 +638,8 @@ export default function Workspace() {
       .sort((a, b) => Date.parse(a.data.when!) - Date.parse(b.data.when!))[0];
     const routine = data.automations.some((e) => e.data.routine === "brief");
     const latest = data.tasks.find(
-      (r) => isBrief(r) && r.state === "completed",
+      (r) =>
+        (r.kind === "brief" || r.detail === "brief") && r.state === "completed",
     );
     return (
       <section className="today" aria-labelledby="today">
@@ -636,8 +654,29 @@ export default function Workspace() {
             {t("briefNow")}
           </button>
         </div>
-        {review + working + finished ? (
+        <button
+          className="recap"
+          disabled={busy}
+          onClick={() => send(t("recap"), "recap", true)}
+        >
+          <span className="tile c1">
+            <Share2 />
+          </span>
+          <span>
+            {t("myWeek")}
+            <small>{t("myWeekHint")}</small>
+          </span>
+          <ArrowUpRight />
+        </button>
+        {review + working + finished + streak ? (
           <div className="stats">
+            {streak > 0 && (
+              <span className="stat streak">
+                <Flame aria-hidden />
+                <strong>{streak}</strong>
+                {t("streakDays")}
+              </span>
+            )}
             {review > 0 && (
               <button className="stat attention" onClick={() => go("tasks")}>
                 <strong>{review}</strong>
@@ -667,7 +706,7 @@ export default function Workspace() {
               <span>
                 {t("nextUp")} ·{" "}
                 {next.data.routine
-                  ? t("brief")
+                  ? t(next.data.routine)
                   : data.agents.find((a) => a.id === next.data.agent)?.data
                       .name}
                 <small>
@@ -696,6 +735,27 @@ export default function Workspace() {
       </section>
     );
   }
+  // Opens the phone's share sheet (Instagram, WhatsApp, TikTok…) with the file
+  // itself. Browsers without file sharing fall back to a download.
+  function share(f: FileInfo) {
+    perform(async () => {
+      const blob = await (await fetch(url + "artifacts/" + f.id)).blob();
+      const file = new File([blob], f.name, { type: f.mime });
+      if (navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], text: t("shareText") });
+        } catch (e) {
+          if (!(e instanceof DOMException && e.name === "AbortError")) throw e;
+        }
+        return;
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = f.name;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+  }
   function files(list: FileInfo[], preview = false) {
     return list.map((f) => (
       <div className="file" key={f.id}>
@@ -703,7 +763,7 @@ export default function Workspace() {
           <img
             className="preview"
             src={url + "artifacts/" + f.id + "?preview"}
-            alt={t("poster")}
+            alt={t(f.name === "recap.png" ? "recapAlt" : "poster")}
           />
         )}
         {preview && f.mime === "video/mp4" && (
@@ -721,6 +781,12 @@ export default function Workspace() {
           </span>
           <Download />
         </a>
+        {preview && ["image/png", "video/mp4"].includes(f.mime) && (
+          <button className="secondary share" onClick={() => share(f)}>
+            <Share2 />
+            {t("share")}
+          </button>
+        )}
       </div>
     ));
   }
@@ -1030,8 +1096,8 @@ export default function Workspace() {
               onSubmit={submit((f) => {
                 const source = String(f.get("source"));
                 mutate("automations", {
-                  ...(source === "brief"
-                    ? { routine: "brief" }
+                  ...(source === "brief" || source === "recap"
+                    ? { routine: source }
                     : { agent: source }),
                   when: new Date(String(f.get("when"))).toISOString(),
                   zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -1044,6 +1110,7 @@ export default function Workspace() {
                 {t("routine")}
                 <select name="source">
                   <option value="brief">{t("brief")}</option>
+                  <option value="recap">{t("recap")}</option>
                   {active.map((e) => (
                     <option key={e.id} value={e.id}>
                       {e.data.name} · v{e.version}
@@ -1085,7 +1152,7 @@ export default function Workspace() {
               <div className="row" key={e.id}>
                 <span>
                   {e.data.routine
-                    ? t("brief")
+                    ? t(e.data.routine)
                     : data.agents.find((a) => a.id === e.data.agent)?.data.name}
                   <small>
                     {t(e.data.repeat ?? "once")} · {date(e.data.when!)}

@@ -1,4 +1,4 @@
-const cacheName = "devanira-ui-v2";
+const cacheName = "devanira-ui-v3";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     caches
@@ -65,7 +65,7 @@ self.addEventListener("push", (event) => {
       body: typeof data.body === "string" ? data.body.slice(0, 160) : "",
       icon: "/icon-192.png",
       badge: "/mono.png",
-      tag: "devanira-brief",
+      tag: data.kind === "recap" ? "devanira-recap" : "devanira-brief",
       renotify: true,
       data: { url: task ? "/#tasks/" + task : "/" },
     }),

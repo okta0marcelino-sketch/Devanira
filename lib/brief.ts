@@ -77,6 +77,12 @@ const line = (s: string, max = 90) => {
 };
 const money = (n: number) => "$" + (n / 1e6).toFixed(2);
 
+// A scheduled task uses its schedule's zone; a manual one uses the host default.
+export async function zoneOf(q: Tx, owner: string, self: string) {
+  const [origin] =
+    await q`select data->>'zone' as zone from records where owner=${owner} and collection='automations' and (data->>'last'=${self} or data->>'run'=${self}) limit 1`;
+  return (origin?.zone as string) ?? process.env.DEVANIRA_TIMEZONE ?? "UTC";
+}
 export async function brief(
   q: Tx,
   owner: string,
@@ -85,10 +91,7 @@ export async function brief(
   language: "en" | "id",
   now = new Date(),
 ) {
-  // A scheduled brief uses its schedule's zone; a manual one uses the host default.
-  const [origin] =
-    await q`select data->>'zone' as zone from records where owner=${owner} and collection='automations' and (data->>'last'=${self} or data->>'run'=${self}) limit 1`;
-  const zone = origin?.zone ?? process.env.DEVANIRA_TIMEZONE ?? "UTC";
+  const zone = await zoneOf(q, owner, self);
   const c = copy[language];
   const when = (d: Date, zone?: string) => {
     try {

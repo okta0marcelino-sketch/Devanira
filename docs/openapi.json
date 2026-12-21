@@ -71,7 +71,8 @@
                       "video",
                       "website",
                       "table",
-                      "brief"
+                      "brief",
+                      "recap"
                     ]
                   },
                   "mode": {
@@ -863,7 +864,8 @@
                   "routine": {
                     "type": "string",
                     "enum": [
-                      "brief"
+                      "brief",
+                      "recap"
                     ]
                   },
                   "when": {
@@ -975,48 +977,86 @@
             "application/json": {
               "schema": {
                 "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "endpoint": {
-                    "type": "string",
-                    "maxLength": 1000,
-                    "format": "uri"
-                  },
-                  "keys": {
+                "anyOf": [
+                  {
                     "type": "object",
                     "properties": {
-                      "p256dh": {
+                      "kind": {
                         "type": "string",
-                        "minLength": 80,
-                        "maxLength": 120,
-                        "pattern": "^[A-Za-z0-9_-]+={0,2}$"
+                        "const": "fcm"
                       },
-                      "auth": {
+                      "token": {
                         "type": "string",
-                        "minLength": 16,
-                        "maxLength": 40,
-                        "pattern": "^[A-Za-z0-9_-]+={0,2}$"
+                        "pattern": "^[\\w:-]{32,4096}$"
+                      },
+                      "platform": {
+                        "type": "string",
+                        "enum": [
+                          "android",
+                          "ios",
+                          "ipados"
+                        ]
+                      },
+                      "label": {
+                        "default": "Device",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
                       }
                     },
                     "required": [
-                      "p256dh",
-                      "auth"
+                      "kind",
+                      "token",
+                      "platform",
+                      "label"
                     ],
                     "additionalProperties": false
                   },
-                  "label": {
-                    "default": "Device",
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 60
+                  {
+                    "type": "object",
+                    "properties": {
+                      "endpoint": {
+                        "type": "string",
+                        "maxLength": 1000,
+                        "format": "uri"
+                      },
+                      "keys": {
+                        "type": "object",
+                        "properties": {
+                          "p256dh": {
+                            "type": "string",
+                            "minLength": 80,
+                            "maxLength": 120,
+                            "pattern": "^[A-Za-z0-9_-]+={0,2}$"
+                          },
+                          "auth": {
+                            "type": "string",
+                            "minLength": 16,
+                            "maxLength": 40,
+                            "pattern": "^[A-Za-z0-9_-]+={0,2}$"
+                          }
+                        },
+                        "required": [
+                          "p256dh",
+                          "auth"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "label": {
+                        "default": "Device",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      }
+                    },
+                    "required": [
+                      "endpoint",
+                      "keys",
+                      "label"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "endpoint",
-                  "keys",
-                  "label"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }

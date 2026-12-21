@@ -587,6 +587,42 @@ li {
   font: 600 1.25rem/1 var(--serif);
   color: var(--primary);
 }
+.stat.streak svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  color: var(--maroon);
+  align-self: center;
+}
+.today .recap {
+  display: flex;
+  width: 100%;
+  gap: 0.75rem;
+  align-items: center;
+  text-align: start;
+  justify-content: flex-start;
+  min-height: 3.6rem;
+  margin: 0.2rem 0 0.4rem;
+  padding: 0.55rem 0.6rem;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--text);
+  font-weight: 650;
+}
+.today .recap small {
+  display: block;
+  font-weight: 450;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.today .recap > svg:last-child {
+  margin-inline-start: auto;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.share {
+  gap: 0.45rem;
+  margin: 0.4rem 0 0.8rem;
+}
 .stat.attention {
   background: var(--soft);
 }

@@ -9,6 +9,7 @@ export const kinds = [
   "website",
   "table",
   "brief",
+  "recap",
 ] as const;
 export const request = z
   .object({
@@ -41,7 +42,7 @@ export const agent = z
   })
   .strict();
 export const repeats = ["once", "daily", "weekdays", "weekly"] as const;
-export const routines = ["brief"] as const;
+export const routines = ["brief", "recap"] as const;
 // A schedule runs either an approved agent version or a built-in, read-only routine.
 export const automation = z
   .object({

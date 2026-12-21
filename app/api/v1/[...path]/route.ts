@@ -7,7 +7,7 @@ import { create, Problem, snapshot, transition } from "../../../../lib/tasks";
 import { usage } from "../../../../lib/budget";
 import { saveProfile } from "../../../../lib/agents";
 import { reported } from "../../../../lib/gateway";
-import { device, publicKey } from "../../../../lib/push";
+import { anyDevice, publicKey } from "../../../../lib/push";
 export const dynamic = "force-dynamic";
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, {
@@ -200,10 +200,11 @@ async function route(
       });
     }
     if (resource === "devices" && post && !key) {
-      const sub = device.parse(await body(req));
+      const sub = anyDevice.parse(await body(req));
+      const unique = "kind" in sub ? sub.token : sub.endpoint;
       const entry = await sql.begin(async (q) => {
         // One record per browser subscription; resubscribing replaces it.
-        await q`delete from records where owner=${owner} and collection='devices' and data->>'endpoint'=${sub.endpoint}`;
+        await q`delete from records where owner=${owner} and collection='devices' and (data->>'endpoint'=${unique} or data->>'token'=${unique})`;
         const [count] =
           await q`select count(*)::int as n from records where owner=${owner} and collection='devices'`;
         if (count.n >= 20) throw new Problem("Too many devices", 409);

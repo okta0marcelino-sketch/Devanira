@@ -6,11 +6,13 @@ Devanira competes on privacy, a hard spending ceiling and owner control. It runs
 
 | Capability | Dots and Muse | Devanira today | Next step |
 |---|---|---|---|
-| Works while you are away | Yes, persistent cloud agent | **Recurring routines**: daily, weekdays or weekly, kept at local wall-clock time across DST. One task per occurrence. Missed occurrences are skipped. | Watch notifications |
-| Proactive check-in | Yes | **Daily brief**: tasks needing review, work in progress, results from the last 24 hours, next 7 days of routines, personal memory and budget. Read-only, no network, $0. Home shows a **Today** panel. **Phone notifications** through Web Push on Android and iPhone. | Native Flutter push (needs Firebase and APNs credentials) |
+| Works while you are away | Yes, persistent cloud agent | **Recurring routines**: daily, weekdays or weekly, kept at local wall-clock time across DST. One task per occurrence. Missed occurrences are skipped. | Verify on physical devices |
+| Proactive check-in | Yes | **Daily brief**: tasks needing review, work in progress, results from the last 24 hours, next 7 days of routines, personal memory and budget. Read-only, no network, $0. Home shows a **Today** panel. **Phone notifications** through Web Push on Android and iPhone. | Verify on physical devices |
 | Natural-language reasoning | Frontier models | **Metered Kilatin gateway**, closed by default. Reserves the worst case before every call and never retries a paid call automatically. | Owner activation checklist in COST-REPORT.md |
 | App connectors | Slack, Teams, email, thousands of apps | None | Read-only connectors behind per-connector approval |
 | Browser and computer use | Yes | None by design | Isolated sandbox with per-action approval |
+| Shareable proof of privacy | No | **Fox Trail weekly recap**: a story card with streak, fox rank and a privacy receipt showing AI requests, AI spend and 0 memories shared. See VIRAL.md. | Consented share metrics |
+| Notifications | In-app and mobile | Web Push, native FCM for Android, iPhone and iPad, and Wear OS and Apple Watch mirroring | Verify on physical devices |
 | Spending control | Subscription tiers | Hard $5 monthly ceiling with per-call reservations | Keep |
 | Data location | Vendor cloud | Owner's PostgreSQL | Keep |
 

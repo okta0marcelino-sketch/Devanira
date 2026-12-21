@@ -47,6 +47,22 @@ export const labels = {
     "AI nonaktif hingga harga dan batas Kilatin diverifikasi. Coba contoh lokal dalam mode Otomatis.",
   ],
   notifications: ["Notifications", "Notifikasi"],
+  recap: ["Weekly recap", "Rekap mingguan"],
+  recapAlt: [
+    "Weekly recap card with tasks finished, fox rank, streak and privacy receipt",
+    "Kartu rekap mingguan berisi tugas selesai, level rubah, streak, dan struk privasi",
+  ],
+  myWeek: ["My week, ready to share", "Mingguku, siap dibagikan"],
+  myWeekHint: [
+    "A story card with your streak, fox rank and privacy receipt. No task text.",
+    "Kartu story berisi streak, level rubah, dan struk privasi. Tanpa teks tugas.",
+  ],
+  streakDays: ["day streak", "hari beruntun"],
+  share: ["Share", "Bagikan"],
+  shareText: [
+    "My week with Devanira, the private AI that answers to me.",
+    "Mingguku bersama Devanira, AI pribadi yang patuh padaku.",
+  ],
   pushAbout: [
     "Get a notification when your daily brief is ready. It shows only counts, never your task text. Messages are encrypted for this device.",
     "Dapatkan notifikasi saat ringkasan harian siap. Isinya hanya jumlah, tanpa teks tugas. Pesan dienkripsi untuk perangkat ini.",

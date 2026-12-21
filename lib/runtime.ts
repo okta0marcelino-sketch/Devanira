@@ -3,7 +3,9 @@ import { migrate, type Tx } from "./db";
 import { classify, render, Unsupported } from "./skills";
 import { brief, briefLanguage } from "./brief";
 import { complete, GatewayClosed, settings } from "./gateway";
-import { notify, summary, type Message } from "./push";
+import { notify, recapNotice, summary, type Message } from "./push";
+import { card, recapLanguage, stats } from "./recap";
+import { zoneOf } from "./brief";
 import { event, enqueue, Problem } from "./tasks";
 import type { Task } from "./contracts";
 const bounded = (name: string, fallback: number, min: number) => {
@@ -54,11 +56,13 @@ async function schedules(q: Tx) {
         row.schedule.routine
           ? {
               requestId: randomUUID(),
-              prompt:
-                row.schedule.language === "id"
-                  ? "Ringkasan harian"
-                  : "Daily brief",
-              kind: "brief",
+              prompt: {
+                brief: ["Daily brief", "Ringkasan harian"],
+                recap: ["Weekly recap", "Rekap mingguan"],
+              }[row.schedule.routine as "brief" | "recap"][
+                row.schedule.language === "id" ? 1 : 0
+              ],
+              kind: row.schedule.routine,
             }
           : {
               requestId: randomUUID(),
@@ -183,26 +187,43 @@ export async function work() {
       )
       .slice(0, 3);
     if (!(await record("running", kind))) return true;
+    let recapMessage: Message | undefined;
     const files =
-      kind === "brief"
-        ? [
-            {
-              name: "brief.md",
-              mime: "text/markdown",
-              body: Buffer.from(
-                await sql.begin((q) =>
-                  brief(q, owner, id, project, briefLanguage(prompt)),
+      kind === "recap"
+        ? await sql.begin(async (q) => {
+            const language = recapLanguage(prompt);
+            const zone = await zoneOf(q, owner, id);
+            const s = await stats(q, owner, id, zone);
+            const out = await card(s, language, zone);
+            recapMessage = recapNotice(s, language, id);
+            return [
+              { name: "recap.png", mime: "image/png", body: out.png },
+              {
+                name: "recap.md",
+                mime: "text/markdown",
+                body: Buffer.from(out.text),
+              },
+            ];
+          })
+        : kind === "brief"
+          ? [
+              {
+                name: "brief.md",
+                mime: "text/markdown",
+                body: Buffer.from(
+                  await sql.begin((q) =>
+                    brief(q, owner, id, project, briefLanguage(prompt)),
+                  ),
                 ),
-              ),
-            },
-          ]
-        : await render(
-            kind,
-            prompt,
-            attachment ?? null,
-            relevant,
-            signal.signal,
-          );
+              },
+            ]
+          : await render(
+              kind,
+              prompt,
+              attachment ?? null,
+              relevant,
+              signal.signal,
+            );
     if (!(await record("validating", kind))) return true;
     if (
       !files.length ||
@@ -215,6 +236,7 @@ export async function work() {
         await q`insert into files(owner,task,name,mime,body) values(${owner},${id},${f.name},${f.mime},${f.body})`;
       if (kind === "brief")
         message = await summary(q, owner, id, briefLanguage(prompt));
+      if (kind === "recap") message = recapMessage;
     });
     // Delivery happens after the commit and can never undo or fail the task.
     if (done && message) await notify(owner, message).catch(() => {});

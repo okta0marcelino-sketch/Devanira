@@ -613,3 +613,171 @@ test("daily brief push is encrypted, carries counts only, ignores unknown hosts 
     "completed",
   );
 });
+test("native push signs a service-account token once, sends counts-only FCM messages and drops uninstalled apps", async (t) => {
+  const { generateKeyPairSync, createVerify } = await import("node:crypto");
+  const { nativeDevice, notify, fcmMessage } = await import("../lib/push");
+  const keys = [
+    "FCM_PROJECT_ID",
+    "FCM_CLIENT_EMAIL",
+    "FCM_PRIVATE_KEY",
+    "VAPID_PUBLIC_KEY",
+    "VAPID_PRIVATE_KEY",
+    "VAPID_SUBJECT",
+  ];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  t.after(() => {
+    for (const k of keys)
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+  });
+  for (const k of keys) delete process.env[k];
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+  });
+  const token = (n: string) => n + ":APA91b" + "x".repeat(140);
+  assert.equal(
+    nativeDevice.safeParse({
+      kind: "fcm",
+      token: "bad token!",
+      platform: "android",
+    }).success,
+    false,
+  );
+  assert.equal(
+    nativeDevice.safeParse({
+      kind: "fcm",
+      token: token("a"),
+      platform: "watchos",
+    }).success,
+    false,
+  );
+  const me = randomUUID();
+  await sql`insert into records(owner,collection,data) values
+    (${me},'devices',${sql.json({ kind: "fcm", token: token("phone"), platform: "android", label: "Pixel" })}),
+    (${me},'devices',${sql.json({ kind: "fcm", token: token("ipad"), platform: "ipados", label: "iPad" })}),
+    (${me},'devices',${sql.json({ kind: "fcm", token: token("gone"), platform: "ios", label: "Old" })})`;
+  const calls: { url: string; body: string; auth: string | null }[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, opts: RequestInit) => {
+    assert.equal(opts.redirect, "error");
+    const body = String(opts.body);
+    calls.push({
+      url,
+      body,
+      auth: new Headers(opts.headers).get("authorization"),
+    });
+    if (url === "https://oauth2.googleapis.com/token") {
+      const jwt = new URLSearchParams(body).get("assertion")!;
+      const [h, p, sig] = jwt.split(".");
+      assert.ok(
+        createVerify("RSA-SHA256")
+          .update(h + "." + p)
+          .verify(publicKey, sig, "base64url"),
+      );
+      const claims = JSON.parse(Buffer.from(p, "base64url").toString());
+      assert.equal(
+        claims.scope,
+        "https://www.googleapis.com/auth/firebase.messaging",
+      );
+      assert.equal(claims.iss, "devanira@demo-project.iam.gserviceaccount.com");
+      return Response.json({
+        access_token: "ya29.synthetic-access",
+        expires_in: 3599,
+      });
+    }
+    const message = JSON.parse(body).message;
+    if (message.token.startsWith("gone:"))
+      return Response.json(
+        {
+          error: {
+            status: "NOT_FOUND",
+            details: [{ errorCode: "UNREGISTERED" }],
+          },
+        },
+        { status: 404 },
+      );
+    return Response.json({ name: "projects/demo-project/messages/1" });
+  });
+  const msg = {
+    title: "Your daily brief is ready",
+    body: "2 need review",
+    task: randomUUID(),
+  };
+  // Without Firebase credentials native devices are skipped, not removed.
+  assert.deepEqual(await notify(me, msg), { sent: 0, removed: 0, failed: 0 });
+  assert.equal(calls.length, 0);
+  process.env.FCM_PROJECT_ID = "demo-project";
+  process.env.FCM_CLIENT_EMAIL =
+    "devanira@demo-project.iam.gserviceaccount.com";
+  process.env.FCM_PRIVATE_KEY = privateKey
+    .export({ type: "pkcs8", format: "pem" })
+    .toString()
+    .replaceAll("\n", "\\n");
+  assert.deepEqual(await notify(me, msg), { sent: 2, removed: 1, failed: 0 });
+  assert.deepEqual(await notify(me, msg), { sent: 2, removed: 0, failed: 0 });
+  // One OAuth exchange serves every send while the token is valid.
+  assert.equal(calls.filter((c) => c.url.includes("oauth2")).length, 1);
+  const sends = calls.filter((c) => c.url.includes("messages:send"));
+  assert.ok(
+    sends.every(
+      (c) =>
+        c.url ===
+        "https://fcm.googleapis.com/v1/projects/demo-project/messages:send",
+    ),
+  );
+  assert.ok(sends.every((c) => c.auth === "Bearer ya29.synthetic-access"));
+  const sample = fcmMessage("t", msg).message;
+  assert.deepEqual(sample.notification, { title: msg.title, body: msg.body });
+  assert.deepEqual(sample.data, { task: msg.task, kind: "brief" });
+  assert.equal(sample.apns.payload.aps["thread-id"], "brief");
+  assert.equal(sample.android.collapse_key, "brief");
+  const left =
+    await sql`select data->>'label' as l from records where owner=${me} and collection='devices' order by l`;
+  assert.deepEqual(left.map((r) => r.l).sort(), ["Pixel", "iPad"]);
+});
+test("weekly recap card counts streaks in the owner's zone, ranks the fox and never prints task text", async () => {
+  const sharp = (await import("sharp")).default;
+  const { stats, rank } = await import("../lib/recap");
+  const me = randomUUID();
+  const done = async (prompt: string, daysAgo: number, kind = "checklist") => {
+    const id = await create(me, { prompt, kind, requestId: randomUUID() });
+    await sql`update tasks set state='completed', created=now()-make_interval(days => ${daysAgo}) where id=${id}`;
+    return id;
+  };
+  // Finished today, yesterday and two days ago, then a gap, then an old one.
+  await done("Checklist: secret merger plan", 0);
+  await done("Checklist: b", 1);
+  await done("Poster: c | d", 2, "poster");
+  await done("Checklist: e", 5);
+  await done("Checklist: f", 30);
+  const id = await create(me, {
+    prompt: "Rekap mingguan",
+    requestId: randomUUID(),
+  });
+  while (await work());
+  const [task] = await sql`select state, detail from tasks where id=${id}`;
+  assert.deepEqual(task, { state: "completed", detail: "recap" });
+  const files =
+    await sql`select name, mime, body from files where task=${id} order by name`;
+  assert.deepEqual(
+    files.map((f) => f.name),
+    ["recap.md", "recap.png"],
+  );
+  const meta = await sharp(files[1].body).metadata();
+  assert.deepEqual([meta.width, meta.height], [1080, 1920]);
+  const text = files[0].body.toString();
+  assert.match(text, /^# Mingguku bersama Devanira/);
+  assert.match(text, /- 4 tugas selesai · Rubah Penjelajah/);
+  assert.match(text, /- 3 hari beruntun/);
+  assert.match(text, /- Daftar tugas: 3\n- Poster: 1/);
+  assert.match(text, /Memori dibagikan ke AI: 0/);
+  assert.doesNotMatch(text, /secret merger/);
+  // A streak survives an empty today but not an empty yesterday.
+  const s = await sql.begin((q) => stats(q, me, randomUUID(), "UTC"));
+  assert.equal(s.streak, 3);
+  await sql`update tasks set created=created-interval '2 days' where owner=${me}`;
+  assert.equal(
+    (await sql.begin((q) => stats(q, me, randomUUID(), "UTC"))).streak,
+    0,
+  );
+  assert.deepEqual([0, 1, 4, 5, 14, 15].map(rank), [0, 1, 1, 2, 2, 3]);
+});

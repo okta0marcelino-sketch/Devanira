@@ -86,7 +86,13 @@ export async function snapshot(owner: string) {
     .map((r) => ({
       id: r.id,
       version: r.version,
-      data: { label: r.data.label, endpoint: new URL(r.data.endpoint).host },
+      data: {
+        label: r.data.label,
+        endpoint:
+          r.data.kind === "fcm"
+            ? r.data.platform
+            : new URL(r.data.endpoint).host,
+      },
     }));
   return {
     tasks,

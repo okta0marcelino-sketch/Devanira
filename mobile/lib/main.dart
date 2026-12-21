@@ -1,17 +1,21 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'client.dart';
+import 'push.dart';
 import 'routes.dart';
 import 'tokens.dart';
 
 const storage = FlutterSecureStorage();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final pushReady = await NativePush.initialize();
   try {
     final data = await storage.readAll();
     // Load the origin and bearer token together. A partial write cannot pair a
@@ -19,6 +23,7 @@ Future<void> main() async {
     final pair = jsonDecode(data['connection'] ?? '{}') as Map;
     runApp(
       Devanira(
+        pushReady: pushReady,
         initial: {
           ...data,
           'origin': pair['origin'] ?? '',
@@ -73,8 +78,9 @@ ThemeData theme(Map<String, Color> p, Brightness b) {
 }
 
 class Devanira extends StatefulWidget {
-  const Devanira({super.key, required this.initial});
+  const Devanira({super.key, required this.initial, this.pushReady = false});
   final Map<String, String> initial;
+  final bool pushReady;
   @override
   State<Devanira> createState() => _DevaniraState();
 }
@@ -99,6 +105,10 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
   bool busy = false;
   Timer? poll;
   Future<void> writes = Future.value();
+  NativePush? push;
+  late bool pushOn = widget.initial['push'] == 'on';
+  final messenger = GlobalKey<ScaffoldMessengerState>();
+  final previews = <String, Future<Uint8List>>{};
   String t(String en, String id) => language == 'id' ? id : en;
   WorkspaceClient get client =>
       WorkspaceClient(origin.text.trim(), keyField.text.trim());
@@ -112,6 +122,24 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
       persist('pending', '');
     });
     if (widget.initial['token']?.isNotEmpty == true) unawaited(refresh());
+    if (widget.pushReady) {
+      push = NativePush(openTask, (message) {
+        unawaited(refresh());
+        final task = taskFromData(message.data);
+        messenger.currentState?.showSnackBar(
+          SnackBar(
+            content: Text(message.notification?.title ?? 'Devanira'),
+            action: task == null
+                ? null
+                : SnackBarAction(
+                    label: t('Open', 'Buka'),
+                    onPressed: () => openTask(task),
+                  ),
+          ),
+        );
+      });
+      unawaited(push!.listen().catchError((_) {}));
+    }
     poll = Timer.periodic(const Duration(seconds: 6), (_) {
       if (index == 1 && !busy && mounted && connected) unawaited(refresh());
     });
@@ -126,6 +154,7 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    push?.dispose();
     poll?.cancel();
     draft.dispose();
     origin.dispose();
@@ -211,6 +240,63 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
   }
 
   Future<void> refresh() => protect(sync);
+
+  /// Opens a task from a notification tap.
+  void openTask(String id) {
+    if (!connected) return;
+    setState(() => index = 1);
+    unawaited(
+      protect(() async {
+        final data = await client.call('${Routes.tasks}/$id');
+        if (mounted) setState(() => selected = data);
+      }),
+    );
+  }
+
+  Future<void> enablePush(BuildContext context) async {
+    final shortest = MediaQuery.sizeOf(context).shortestSide;
+    await protect(() async {
+      final platform = pushPlatform(
+        ios: Platform.isIOS,
+        shortestSide: shortest,
+      );
+      final label = {
+        'android': shortest >= 600 ? 'Android tablet' : 'Android phone',
+        'ios': 'iPhone',
+        'ipados': 'iPad',
+      }[platform]!;
+      final ok = await push!.enable(client, platform, label);
+      if (!mounted) return;
+      setState(() {
+        pushOn = ok;
+        message = ok
+            ? t(
+                'Notifications are on. Paired watches show them too.',
+                'Notifikasi aktif. Jam tangan yang terhubung juga menampilkannya.',
+              )
+            : t(
+                'Notifications are blocked. Allow them in system settings.',
+                'Notifikasi diblokir. Izinkan di pengaturan sistem.',
+              );
+      });
+      persist('push', ok ? 'on' : '');
+    });
+  }
+
+  /// Starts a shareable weekly recap card.
+  Future<void> recap() => protect(() async {
+    final created = await client.call(Routes.tasks, {
+      'requestId': requestId(),
+      'prompt': t('Weekly recap', 'Rekap mingguan'),
+      'kind': 'recap',
+    });
+    if (!mounted) return;
+    setState(() {
+      index = 1;
+      selected = created;
+    });
+    await sync();
+  });
   Future<void> submit() => protect(() async {
     if (draft.text.trim().isEmpty) return;
     if (pending.isEmpty) pending = requestId();
@@ -277,6 +363,25 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
               label: Text(t('Start task', 'Mulai tugas')),
             ),
           ],
+        ),
+        const SizedBox(height: 8),
+        Card(
+          elevation: 0,
+          color: Theme.of(context).colorScheme.secondaryContainer,
+          child: ListTile(
+            leading: const Icon(Icons.auto_awesome),
+            title: Text(
+              t('My week, ready to share', 'Mingguku, siap dibagikan'),
+            ),
+            subtitle: Text(
+              t(
+                'Story card with your streak, fox rank and privacy receipt.',
+                'Kartu story berisi streak, level rubah, dan struk privasi.',
+              ),
+            ),
+            trailing: const Icon(Icons.ios_share),
+            onTap: busy ? null : recap,
+          ),
         ),
         const Divider(height: 36),
         for (final p in [
@@ -369,6 +474,30 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
             leading: const Icon(Icons.schedule),
             title: Text(event['state']),
           ),
+        for (final f in item['files'])
+          if (f['mime'] == 'image/png')
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 520),
+                child: FutureBuilder<Uint8List>(
+                  future: previews.putIfAbsent(
+                    f['id'],
+                    () => client.bytes('${Routes.artifacts}/${f["id"]}'),
+                  ),
+                  builder: (context, snap) => snap.hasData
+                      ? Image.memory(
+                          snap.data!,
+                          semanticLabel: f['name'],
+                          fit: BoxFit.contain,
+                        )
+                      : const SizedBox(
+                          height: 120,
+                          child: Center(child: CircularProgressIndicator()),
+                        ),
+                ),
+              ),
+            ),
         for (final f in item['files'])
           Builder(
             builder: (button) => ListTile(
@@ -482,6 +611,46 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
           persist('language', language);
         },
       ),
+      const SizedBox(height: 24),
+      Text(
+        t('Notifications', 'Notifikasi'),
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      Text(
+        t(
+          'Get your daily brief and weekly recap on this phone or tablet. Messages show counts only, never task text. Paired Wear OS and Apple Watch devices mirror them.',
+          'Terima ringkasan harian dan rekap mingguan di ponsel atau tablet ini. Pesan hanya berisi jumlah, tanpa teks tugas. Wear OS dan Apple Watch yang terhubung ikut menampilkannya.',
+        ),
+      ),
+      const SizedBox(height: 8),
+      Builder(
+        builder: (context) => push == null
+            ? Text(
+                t(
+                  'This build has no Firebase settings, so notifications are off.',
+                  'Build ini belum berisi pengaturan Firebase, jadi notifikasi mati.',
+                ),
+              )
+            : FilledButton.tonalIcon(
+                onPressed: busy || !connected
+                    ? null
+                    : () => enablePush(context),
+                icon: Icon(
+                  pushOn
+                      ? Icons.notifications_active
+                      : Icons.notifications_none,
+                ),
+                label: Text(
+                  pushOn
+                      ? t(
+                          'Notifications on · Re-register',
+                          'Notifikasi aktif · Daftar ulang',
+                        )
+                      : t('Turn on notifications', 'Nyalakan notifikasi'),
+                ),
+              ),
+      ),
+      const SizedBox(height: 24),
       TextButton(
         onPressed: busy ? null : () => invalidateConnection(clearKey: true),
         child: Text(t('Disconnect', 'Putuskan koneksi')),
@@ -490,6 +659,7 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
   );
   @override
   Widget build(BuildContext context) => MaterialApp(
+    scaffoldMessengerKey: messenger,
     debugShowCheckedModeBanner: false,
     title: 'Devanira',
     theme: theme(light, Brightness.light),

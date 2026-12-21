@@ -1,5 +1,7 @@
 # Panduan deploy backend dan website
 
+Mau menyiapkan semuanya dari HP dengan satu perintah? Lihat [PANDUAN-HP.md](PANDUAN-HP.md). Panduan di bawah ini adalah versi manualnya.
+
 Panduan ini untuk satu VPS Ubuntu 24.04 (misalnya Contabo) dengan domain sendiri. Website dan API berjalan di proses Next.js yang sama. Worker berjalan sebagai proses terpisah. Keduanya memakai PostgreSQL di server yang sama.
 
 Ganti `devanira.example.com` dengan domain Anda di setiap langkah.
@@ -40,6 +42,10 @@ DBPASS=$(openssl rand -hex 24)
 sudo -u postgres psql -c "CREATE ROLE devanira LOGIN PASSWORD '$DBPASS';"
 sudo -u postgres createdb -O devanira devanira
 echo "Simpan sandi ini di pengelola sandi: $DBPASS"
+# Izinkan login dengan sandi ke database ini lewat socket Unix
+HBA=$(sudo -u postgres psql -tAc 'show hba_file')
+sudo sed -i '0,/^local/s//local devanira devanira scram-sha-256\n&/' "$HBA"
+sudo systemctl reload postgresql
 ```
 
 Tabel dibuat otomatis saat web atau worker pertama kali berjalan.
@@ -55,7 +61,7 @@ openssl rand -base64 48
 `/etc/devanira/web.env`:
 
 ```bash
-DATABASE_URL=postgres://devanira:SANDI_DB@localhost/devanira
+DATABASE_URL=postgres://devanira:SANDI_DB@/devanira?host=/var/run/postgresql
 APP_ORIGIN=https://devanira.example.com
 OWNER_KEY=KUNCI_PEMILIK
 DEVANIRA_TIMEZONE=Asia/Jakarta
@@ -67,7 +73,7 @@ VAPID_SUBJECT=mailto:anda@domain-anda
 `/etc/devanira/worker.env`:
 
 ```bash
-DATABASE_URL=postgres://devanira:SANDI_DB@localhost/devanira
+DATABASE_URL=postgres://devanira:SANDI_DB@/devanira?host=/var/run/postgresql
 DEVANIRA_TIMEZONE=Asia/Jakarta
 # Opsional: Web Push (kunci privat hanya di sini)
 VAPID_PUBLIC_KEY=

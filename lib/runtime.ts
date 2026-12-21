@@ -3,6 +3,7 @@ import { migrate, type Tx } from "./db";
 import { classify, render, Unsupported } from "./skills";
 import { brief, briefLanguage } from "./brief";
 import { complete, GatewayClosed, settings } from "./gateway";
+import { notify, summary, type Message } from "./push";
 import { event, enqueue, Problem } from "./tasks";
 import type { Task } from "./contracts";
 const bounded = (name: string, fallback: number, min: number) => {
@@ -208,10 +209,15 @@ export async function work() {
       files.some((f) => !f.body.length || f.body.length > 16000000)
     )
       throw Error("Invalid output");
-    await record("completed", kind, async (q) => {
+    let message: Message | undefined;
+    const done = await record("completed", kind, async (q) => {
       for (const f of files)
         await q`insert into files(owner,task,name,mime,body) values(${owner},${id},${f.name},${f.mime},${f.body})`;
+      if (kind === "brief")
+        message = await summary(q, owner, id, briefLanguage(prompt));
     });
+    // Delivery happens after the commit and can never undo or fail the task.
+    if (done && message) await notify(owner, message).catch(() => {});
   } catch (error) {
     if (error instanceof Unsupported) await record("blocked", error.message);
     else if (error instanceof GatewayClosed)

@@ -46,6 +46,33 @@ export const labels = {
     "AI is off until Kilatin prices and limits are verified. Try a local example in Auto.",
     "AI nonaktif hingga harga dan batas Kilatin diverifikasi. Coba contoh lokal dalam mode Otomatis.",
   ],
+  notifications: ["Notifications", "Notifikasi"],
+  pushAbout: [
+    "Get a notification when your daily brief is ready. It shows only counts, never your task text. Messages are encrypted for this device.",
+    "Dapatkan notifikasi saat ringkasan harian siap. Isinya hanya jumlah, tanpa teks tugas. Pesan dienkripsi untuk perangkat ini.",
+  ],
+  pushOff: [
+    "Notifications aren't set up on this server yet. The operator needs to add VAPID keys.",
+    "Notifikasi belum disiapkan di server ini. Operator perlu menambahkan kunci VAPID.",
+  ],
+  pushInstall: [
+    "On iPhone and iPad, tap Share, then Add to Home Screen. Open Devanira from the Home Screen to turn on notifications.",
+    "Di iPhone dan iPad, ketuk Bagikan lalu Tambah ke Layar Utama. Buka Devanira dari Layar Utama untuk menyalakan notifikasi.",
+  ],
+  pushUnsupported: [
+    "This browser can't receive notifications.",
+    "Browser ini tidak dapat menerima notifikasi.",
+  ],
+  pushOn: ["Turn on for this device", "Nyalakan di perangkat ini"],
+  pushDenied: [
+    "Notifications are blocked. Allow them in your browser or phone settings and try again.",
+    "Notifikasi diblokir. Izinkan di pengaturan browser atau ponsel, lalu coba lagi.",
+  ],
+  pushTest: [
+    "To test, tap Brief me now on Home. The notification arrives when the brief is done.",
+    "Untuk menguji, ketuk Ringkas sekarang di Beranda. Notifikasi datang saat ringkasan selesai.",
+  ],
+  deviceName: ["Device name", "Nama perangkat"],
   aiOn: [
     "AI is on: {model}, up to {cap} per task. Requests and attachments are sent to Kilatin. Memory is not. Economy stays on this host.",
     "AI aktif: {model}, maksimal {cap} per tugas. Permintaan dan lampiran dikirim ke Kilatin, memori tidak. Mode Hemat tetap di server ini.",

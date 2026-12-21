@@ -7,6 +7,7 @@ import { create, Problem, snapshot, transition } from "../../../../lib/tasks";
 import { usage } from "../../../../lib/budget";
 import { saveProfile } from "../../../../lib/agents";
 import { reported } from "../../../../lib/gateway";
+import { device, publicKey } from "../../../../lib/push";
 export const dynamic = "force-dynamic";
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, {
@@ -71,6 +72,7 @@ async function route(
           ...(await snapshot(owner)),
           local,
           gateway: await reported(),
+          push: publicKey(),
         });
       if (resource === "budget" || resource === "usage")
         return json(await usage(owner));
@@ -84,6 +86,7 @@ async function route(
           "automations",
           "projects",
           "memory",
+          "devices",
         ].includes(resource)
       )
         return json(
@@ -195,6 +198,27 @@ async function route(
             (inline ? "inline" : "attachment") + '; filename="' + f.name + '"',
         },
       });
+    }
+    if (resource === "devices" && post && !key) {
+      const sub = device.parse(await body(req));
+      const entry = await sql.begin(async (q) => {
+        // One record per browser subscription; resubscribing replaces it.
+        await q`delete from records where owner=${owner} and collection='devices' and data->>'endpoint'=${sub.endpoint}`;
+        const [count] =
+          await q`select count(*)::int as n from records where owner=${owner} and collection='devices'`;
+        if (count.n >= 20) throw new Problem("Too many devices", 409);
+        const [row] =
+          await q`insert into records(owner,collection,data) values(${owner},'devices',${q.json(sub)}) returning id,version`;
+        await q`insert into audit(owner,subject,action) values(${owner},${row.id},'push_subscribe')`;
+        return row;
+      });
+      return json({ ...entry, data: { label: sub.label } }, 201);
+    }
+    if (resource === "devices" && key && req.method === "DELETE") {
+      const rows =
+        await sql`delete from records where owner=${owner} and collection='devices' and id=${key} returning id`;
+      if (!rows.length) throw new Problem("Not found", 404);
+      return json({ ok: true });
     }
     if (resource === "agents" && post && (!key || action === "versions")) {
       return json(await saveProfile(owner, await body(req), key), 201);

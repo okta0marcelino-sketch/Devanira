@@ -494,3 +494,122 @@ test("Kilatin gateway stays closed by default, reserves before every call and ke
   await sql`update runtime set updated=now()-interval '3 minutes' where name='gateway'`;
   assert.deepEqual((await reported()).reasons, ["worker"]);
 });
+test("daily brief push is encrypted, carries counts only, ignores unknown hosts and drops revoked devices", async (t) => {
+  const { createECDH, randomBytes } = await import("node:crypto");
+  const webpush = (await import("web-push")).default;
+  const ece = (await import("http_ece")).default;
+  const { device, notify } = await import("../lib/push");
+  const keys = ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT"];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  t.after(() => {
+    for (const k of keys)
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+  });
+  for (const k of keys) delete process.env[k];
+  const ecdh = createECDH("prime256v1");
+  ecdh.generateKeys();
+  const auth = randomBytes(16);
+  const sub = (endpoint: string) => ({
+    endpoint,
+    keys: {
+      p256dh: ecdh.getPublicKey().toString("base64url"),
+      auth: auth.toString("base64url"),
+    },
+    label: "Phone",
+  });
+  // Only HTTPS endpoints of known push services are accepted.
+  for (const bad of [
+    "http://fcm.googleapis.com/fcm/send/x",
+    "https://169.254.169.254/latest",
+    "https://fcm.googleapis.com.evil.example/x",
+    "https://fcm.googleapis.com:8443/x",
+    "https://user@web.push.apple.com/x",
+  ])
+    assert.equal(device.safeParse(sub(bad)).success, false, bad);
+  assert.ok(device.safeParse(sub("https://web.push.apple.com/QGx")).success);
+  const me = randomUUID();
+  const good = "https://fcm.googleapis.com/fcm/send/device-1";
+  const gone = "https://updates.push.services.mozilla.com/wpush/v2/gone";
+  await sql`insert into records(owner,collection,data) values(${me},'devices',${sql.json(sub(good))}),(${me},'devices',${sql.json(sub(gone))})`;
+  const posts: { url: string; headers: Headers; body: Buffer }[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, opts: RequestInit) => {
+    assert.equal(opts.redirect, "error");
+    posts.push({
+      url,
+      headers: new Headers(opts.headers),
+      body: Buffer.from(opts.body as Uint8Array),
+    });
+    return new Response(null, { status: url === gone ? 410 : 201 });
+  });
+  // Without VAPID keys nothing is sent.
+  assert.deepEqual(
+    await notify(me, { title: "x", body: "y", task: randomUUID() }),
+    {
+      sent: 0,
+      removed: 0,
+      failed: 0,
+    },
+  );
+  const v = webpush.generateVAPIDKeys();
+  process.env.VAPID_PUBLIC_KEY = v.publicKey;
+  process.env.VAPID_PRIVATE_KEY = v.privateKey;
+  process.env.VAPID_SUBJECT = "mailto:owner@example.invalid";
+  const stuck = await create(me, {
+    prompt: "Website: private launch plan",
+    requestId: randomUUID(),
+  });
+  await sql`update tasks set state='blocked' where id=${stuck}`;
+  const id = await create(me, {
+    prompt: "Ringkasan harian",
+    kind: "brief",
+    requestId: randomUUID(),
+  });
+  while (await work());
+  assert.equal(
+    (await sql`select state from tasks where id=${id}`)[0].state,
+    "completed",
+  );
+  assert.deepEqual(posts.map((p) => p.url).sort(), [good, gone].sort());
+  const post = posts.find((p) => p.url === good)!;
+  assert.equal(post.headers.get("content-encoding"), "aes128gcm");
+  assert.match(post.headers.get("authorization") ?? "", /^vapid t=.+, k=/);
+  assert.equal(post.headers.get("ttl"), "43200");
+  assert.ok(!post.body.toString("latin1").includes("Ringkasan"));
+  const payload = JSON.parse(
+    ece
+      .decrypt(post.body, {
+        version: "aes128gcm",
+        privateKey: ecdh,
+        authSecret: auth,
+      })
+      .toString(),
+  );
+  assert.deepEqual(payload, {
+    title: "Ringkasan harian siap",
+    body: "1 perlu ditinjau",
+    task: id,
+  });
+  assert.ok(!JSON.stringify(payload).includes("launch plan"));
+  // The revoked subscription is removed; the other stays.
+  const left =
+    await sql`select data->>'endpoint' as e from records where owner=${me} and collection='devices'`;
+  assert.deepEqual(
+    left.map((r) => r.e),
+    [good],
+  );
+  // A delivery failure never fails the brief.
+  t.mock.method(globalThis, "fetch", async () => {
+    throw Error("offline");
+  });
+  const again = await create(me, {
+    prompt: "Daily brief",
+    kind: "brief",
+    requestId: randomUUID(),
+  });
+  while (await work());
+  assert.equal(
+    (await sql`select state from tasks where id=${again}`)[0].state,
+    "completed",
+  );
+});

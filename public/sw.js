@@ -1,4 +1,4 @@
-const cacheName = "devanira-ui-v1";
+const cacheName = "devanira-ui-v2";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     caches
@@ -46,5 +46,47 @@ self.addEventListener("message", (event) => {
   });
   event.waitUntil(
     caches.open(cacheName).then((cache) => cache.addAll([...new Set(urls)])),
+  );
+});
+// Push payloads hold counts and a task ID only. Clicking opens that task.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data?.json() ?? {};
+  } catch {}
+  const title =
+    typeof data.title === "string" ? data.title.slice(0, 80) : "Devanira";
+  const task =
+    typeof data.task === "string" && /^[a-f0-9-]{36}$/.test(data.task)
+      ? data.task
+      : "";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: typeof data.body === "string" ? data.body.slice(0, 160) : "",
+      icon: "/icon-192.png",
+      badge: "/mono.png",
+      tag: "devanira-brief",
+      renotify: true,
+      data: { url: task ? "/#tasks/" + task : "/" },
+    }),
+  );
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(
+    event.notification.data?.url || "/",
+    self.location.origin,
+  );
+  if (target.origin !== self.location.origin) return;
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((windows) => {
+        const open = windows.find(
+          (w) => new URL(w.url).origin === self.location.origin,
+        );
+        if (open) return open.navigate(target.href).then((w) => w?.focus());
+        return self.clients.openWindow(target.href);
+      }),
   );
 });

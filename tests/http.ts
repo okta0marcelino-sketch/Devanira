@@ -156,6 +156,30 @@ assert.equal(routine.data.approvedVersion, undefined);
 await call("automations/" + routine.id, undefined, 200, "DELETE");
 await call("agents/" + a.id, undefined, 200, "DELETE");
 assert.deepEqual(await call("models"), []);
+await call(
+  "devices",
+  {
+    endpoint: "https://evil.example/x",
+    keys: { p256dh: "A".repeat(87), auth: "B".repeat(22) },
+  },
+  400,
+);
+const phone = await call(
+  "devices",
+  {
+    endpoint: "https://fcm.googleapis.com/fcm/send/http-check",
+    keys: { p256dh: "A".repeat(87), auth: "B".repeat(22) },
+    label: "Test phone",
+  },
+  201,
+);
+const listed = await call("devices");
+assert.deepEqual(listed.find((d: { id: string }) => d.id === phone.id).data, {
+  label: "Test phone",
+  endpoint: "fcm.googleapis.com",
+});
+assert.ok(!JSON.stringify(await call("workspace")).includes("http-check"));
+await call("devices/" + phone.id, undefined, 200, "DELETE");
 console.log(
   "PASS origin, upload, schema, idempotency, SSE replay, download, tool scope, activation, one-time schedule",
 );

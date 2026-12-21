@@ -6,8 +6,8 @@ Devanira competes on privacy, a hard spending ceiling and owner control. It runs
 
 | Capability | Dots and Muse | Devanira today | Next step |
 |---|---|---|---|
-| Works while you are away | Yes, persistent cloud agent | **Recurring routines**: daily, weekdays or weekly, kept at local wall-clock time across DST. One task per occurrence. Missed occurrences are skipped. | Notifications on mobile and watch |
-| Proactive check-in | Yes | **Daily brief**: tasks needing review, work in progress, results from the last 24 hours, next 7 days of routines, personal memory and budget. Read-only, no network, $0. Home shows a **Today** panel. | Push delivery of the brief |
+| Works while you are away | Yes, persistent cloud agent | **Recurring routines**: daily, weekdays or weekly, kept at local wall-clock time across DST. One task per occurrence. Missed occurrences are skipped. | Watch notifications |
+| Proactive check-in | Yes | **Daily brief**: tasks needing review, work in progress, results from the last 24 hours, next 7 days of routines, personal memory and budget. Read-only, no network, $0. Home shows a **Today** panel. **Phone notifications** through Web Push on Android and iPhone. | Native Flutter push (needs Firebase and APNs credentials) |
 | Natural-language reasoning | Frontier models | **Metered Kilatin gateway**, closed by default. Reserves the worst case before every call and never retries a paid call automatically. | Owner activation checklist in COST-REPORT.md |
 | App connectors | Slack, Teams, email, thousands of apps | None | Read-only connectors behind per-connector approval |
 | Browser and computer use | Yes | None by design | Isolated sandbox with per-action approval |

@@ -38,6 +38,15 @@ On a remote installation remove DEVANIRA_LOCAL, define APP_ORIGIN as the exact H
 
 The Kilatin gateway is closed by default. Follow the activation checklist in [COST-REPORT.md](COST-REPORT.md#activation-checklist). Its variables are listed in .env.example and belong in the worker environment. Keep KILATIN_API_KEY out of the web process. The worker publishes its non-secret gateway status to PostgreSQL every 30 seconds. The web app shows the gateway as closed when that report is older than two minutes.
 
+## Phone notifications
+
+Daily brief notifications use Web Push from the installed web app. No Firebase project is needed.
+
+1. Run npm run push:keys. Put VAPID_PUBLIC_KEY and VAPID_SUBJECT in both the web and worker environments. Put VAPID_PRIVATE_KEY in the worker environment only. Rotating the keys invalidates every subscription.
+2. Allow worker egress on port 443 to the push services in use: fcm.googleapis.com (Chrome and Android), web.push.apple.com (Safari and iPhone), updates.push.services.mozilla.com (Firefox) and *.notify.windows.com (Edge). The worker refuses any other endpoint.
+3. On Android, open Devanira in Chrome, install it, then go to Settings › Notifications › Turn on for this device. On iPhone or iPad (iOS 16.4 or later), tap Share › Add to Home Screen, open Devanira from the Home Screen and turn notifications on there.
+4. Tap Brief me now on Home to test. Every completed brief, scheduled or manual, notifies each registered device.
+
 ## Service boundaries
 
 The example systemd unit in ops/ is for review. It assumes a local Postgres Unix socket and a trusted service account. Adjust the verified Node path and filesystem ownership on staging. Put PGHOST, PGDATABASE and PGUSER in worker.env and use peer authentication. No browser signing key, provider token, SSH credential, container socket or ambient network route belongs there. Run a separate unprivileged web identity. Split schema migration from runtime permissions and add database role restrictions before deployment. Run systemd-analyze verify and test a real render in the sandbox. Start with one job. Benchmark CPU, RSS, temp space and swap under representative load before increasing limits.

@@ -80,9 +80,18 @@ export async function snapshot(owner: string) {
     await sql`select id,task,name,created,mime from files where owner=${owner} order by created desc limit 250`;
   const rows =
     await sql`select collection,id,data,version from records where owner=${owner} order by created desc`;
+  // Push endpoints and keys stay on the server; clients see labels only.
+  const devices = rows
+    .filter((r) => r.collection === "devices")
+    .map((r) => ({
+      id: r.id,
+      version: r.version,
+      data: { label: r.data.label, endpoint: new URL(r.data.endpoint).host },
+    }));
   return {
     tasks,
     files,
+    devices,
     usage: await usage(owner),
     ...Object.fromEntries(
       ["projects", "agents", "memory", "automations"].map((key) => [

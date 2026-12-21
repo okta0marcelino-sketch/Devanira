@@ -38,6 +38,7 @@ import {
   TriangleAlert,
   Info,
   Sparkles,
+  Bell,
 } from "lucide-react";
 import type { Entry, FileInfo, Snapshot, Task } from "../lib/contracts";
 import { labels, examples } from "./strings";
@@ -518,6 +519,83 @@ export default function Workspace() {
           </div>
         </div>
       </section>
+    );
+  }
+  function notifications(data: Snapshot) {
+    const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/.test(ua);
+    const supported =
+      typeof window !== "undefined" &&
+      "serviceWorker" in navigator &&
+      "PushManager" in window &&
+      "Notification" in window;
+    const installed =
+      typeof window !== "undefined" &&
+      matchMedia("(display-mode: standalone)").matches;
+    async function enable(label: string) {
+      if ((await Notification.requestPermission()) !== "granted")
+        throw Error("pushDenied");
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+      const raw = atob(data.push!.replace(/-/g, "+").replace(/_/g, "/"));
+      const key = Uint8Array.from(raw, (c) => c.charCodeAt(0));
+      const sub =
+        (await reg.pushManager.getSubscription()) ??
+        (await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: key,
+        }));
+      const { endpoint, keys } = sub.toJSON();
+      await api("devices", { endpoint, keys, label });
+      await refresh();
+    }
+    return (
+      <>
+        <p>{t("pushAbout")}</p>
+        {!data.push ? (
+          <p>{t("pushOff")}</p>
+        ) : !supported ? (
+          <p>{t(ios && !installed ? "pushInstall" : "pushUnsupported")}</p>
+        ) : (
+          <form
+            onSubmit={submit((f) =>
+              perform(() => enable(String(f.get("label")))),
+            )}
+          >
+            <label>
+              {t("deviceName")}
+              <input
+                name="label"
+                required
+                maxLength={60}
+                defaultValue={
+                  ios ? "iPhone" : /Android/.test(ua) ? "Android" : "Desktop"
+                }
+              />
+            </label>
+            <button className="primary" disabled={busy}>
+              <Bell />
+              {t("pushOn")}
+            </button>
+          </form>
+        )}
+        {data.devices?.map((e) => (
+          <div key={e.id} className="row">
+            <span>
+              {e.data.label}
+              <small>{e.data.endpoint}</small>
+            </span>
+            {button("delete", <Trash2 />, () => {
+              if (confirm(t("confirm")))
+                perform(async () => {
+                  await api("devices/" + e.id, {}, "DELETE");
+                  await refresh();
+                });
+            })}
+          </div>
+        ))}
+        {data.devices?.length > 0 && <p>{t("pushTest")}</p>}
+      </>
     );
   }
   function aiNote() {
@@ -1146,6 +1224,8 @@ export default function Workspace() {
                 <option value="rtl">RTL</option>
               </select>
             </label>
+            <h2>{t("notifications")}</h2>
+            {notifications(data)}
             <h2>{t("memory")}</h2>
             <form
               onSubmit={submit((f) =>

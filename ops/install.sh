@@ -1,11 +1,21 @@
 #!/usr/bin/env bash
 # One-command installer for a fresh Ubuntu 22.04 or 24.04 VPS, run as root.
-# Usage: bash install.sh devanira.example.com you@example.com
+# Usage: bash install.sh devanira.example.com [you@example.com] [--force]
+# The email is optional (useful on consoles that cannot type @).
+# --force (or DEVANIRA_FORCE=1) installs on a server that already runs other apps.
 # Safe to run again: existing secrets, database and certificates are kept.
 set -euo pipefail
 
-domain=${1:-}
-email=${2:-}
+domain=""
+email=""
+force=${DEVANIRA_FORCE:-}
+for arg in "$@"; do
+  case "$arg" in
+    --force) force=1 ;;
+    *@*) email=$arg ;;
+    *) domain=$arg ;;
+  esac
+done
 repo=https://github.com/okta0marcelino-sketch/Devanira.git
 say() { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
 die() { printf '\n\033[1;31mBerhenti: %s\033[0m\n' "$*" >&2; exit 1; }
@@ -15,8 +25,30 @@ die() { printf '\n\033[1;31mBerhenti: %s\033[0m\n' "$*" >&2; exit 1; }
 [ "$ID" = ubuntu ] || die "Installer ini untuk Ubuntu 22.04 atau 24.04."
 [[ "$domain" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] ||
   die "Tulis domain, contoh: bash install.sh devanira.domainanda.com email@anda.com"
-[[ "$email" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] ||
-  die "Tulis email untuk sertifikat HTTPS sebagai argumen kedua."
+[ -z "$email" ] || [[ "$email" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] ||
+  die "Format email tidak valid."
+
+cd /root
+
+# The server must reach the internet and resolve names before anything else.
+getent hosts github.com >/dev/null ||
+  die "Server ini tidak bisa mengakses internet atau DNS-nya rusak (github.com tidak ditemukan). Lihat bagian 'Server tidak bisa resolve' di docs/PANDUAN-HP.md."
+
+# This installer changes Node.js, nginx and the firewall. Refuse to run on a
+# server that already hosts other apps unless the owner explicitly accepts it.
+if [ "$force" != 1 ]; then
+  others=""
+  for f in /etc/nginx/sites-enabled/*; do
+    [ -e "$f" ] || continue
+    case "$(basename "$f")" in default|devanira) ;; *) others="$others nginx:$(basename "$f")" ;; esac
+  done
+  v=$(node -v 2>/dev/null || true)
+  [ -z "$v" ] || [[ "$v" == v24* ]] || others="$others node:$v"
+  ports=$(ss -Hltn 2>/dev/null | awk '{print $4}' | sed 's/.*://' | sort -un |
+    grep -vxE '22|53|80|443|5432|3000' | tr '\n' ' ' || true)
+  [ -z "$ports" ] || others="$others port:${ports% }"
+  [ -z "$others" ] || die "Server ini sudah menjalankan aplikasi lain ($others ). Installer akan mengganti Node.js ke versi 24, mengubah nginx, dan menyalakan firewall yang hanya membuka SSH/HTTP/HTTPS, sehingga aplikasi lain bisa berhenti. Pakai VPS baru (disarankan), atau tambahkan --force di akhir perintah kalau Anda yakin."
+fi
 
 say "1/9 Memeriksa DNS $domain"
 apt-get update -qq && apt-get install -y -qq curl dnsutils >/dev/null
@@ -84,7 +116,8 @@ chmod 640 /etc/devanira/web.env /etc/devanira/worker.env
 
 say "6/9 Sertifikat HTTPS"
 if [ ! -d "/etc/letsencrypt/live/$domain" ]; then
-  certbot certonly --nginx -d "$domain" -m "$email" --agree-tos -n --quiet
+  if [ -n "$email" ]; then contact=(-m "$email"); else contact=(--register-unsafely-without-email); fi
+  certbot certonly --nginx -d "$domain" "${contact[@]}" --agree-tos -n --quiet
 fi
 
 say "7/9 Mengambil kode dan konfigurasi"

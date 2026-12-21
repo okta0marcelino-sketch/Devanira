@@ -79,6 +79,37 @@ Kalau koneksi terputus, masuk lagi dengan `ssh root@IP_VPS`, lalu ketik `tmux at
 
 Installer aman dijalankan ulang. Sandi dan data yang sudah dibuat tidak akan ditimpa.
 
+## Alternatif langkah 3–5 · Memakai bVNC Free
+
+Cara ini memakai konsol VNC dari penyedia VPS, misalnya Contabo. Layar yang muncul adalah konsol teks server, bukan desktop. Kalau penyedia Anda tidak menyediakan VNC, pakai Termux.
+
+1. **Ambil data VNC di panel penyedia.** Di Contabo, buka daftar VPS dan cari informasi VNC: IP, port, dan sandi VNC. Kalau sandi VNC belum ada, buat dulu di panel tersebut.
+2. **Buat koneksi di bVNC Free.**
+   - Ketuk ikon tambah.
+   - Pilih tipe **Basic VNC**.
+   - Isi IP dan port VNC (bukan IP SSH kalau berbeda) dan sandi VNC.
+   - Simpan, lalu ketuk **Connect**.
+3. **Login.** Kalau layar hitam, ketuk layar atau tekan Enter lewat keyboard bVNC. Di `login:` ketik `root`, lalu masukkan sandi root. Sandi tidak terlihat saat diketik.
+4. **Jalankan installer.** Tempel biasanya tidak berfungsi di konsol VNC, jadi ketik perintahnya. Versi terpendeknya (huruf besar dan kecil harus persis):
+   ```
+   apt update && apt install -y git
+   git clone https://github.com/okta0marcelino-sketch/Devanira d
+   bash d/ops/install.sh devanira.domainanda.com emailanda@gmail.com
+   ```
+   Tidak perlu `tmux`. Konsol VNC tetap berjalan di server walau bVNC ditutup. Sambungkan lagi untuk melihat hasilnya.
+5. **Ambil kunci ruang kerja.** Lanjutkan ke langkah 6. Kunci tidak bisa disalin dari konsol VNC, jadi tulis atau foto layarnya, lalu simpan di pengelola sandi.
+
+Email boleh dilewati kalau tanda `@` tidak bisa diketik. Sertifikat HTTPS tetap dibuat dan diperpanjang otomatis, hanya tanpa email pemberitahuan:
+
+```
+bash d/ops/install.sh devanira.domainanda.com
+```
+
+Tips bVNC:
+- Kalau `@`, `|` atau `~` muncul sebagai karakter lain, coba keyboard Gboard. Bisa juga dari menu bVNC: **Input mode** atau **Keyboard layout**, pilih layout US.
+- Perbesar layar dengan dua jari supaya teks terbaca.
+- Konsol VNC penyedia biasanya **tidak terenkripsi**. Pakai hanya untuk pemasangan. Setelah selesai, ganti sandi root dengan `passwd` dari koneksi yang aman, atau matikan VNC di panel. Untuk sehari-hari, Termux atau JuiceSSH lebih aman karena memakai SSH yang terenkripsi.
+
 ## Langkah 6 · Ambil kunci ruang kerja
 
 Setelah muncul **Selesai**, ketik:
@@ -114,6 +145,35 @@ cd /root/devanira-ops && git pull && DEVANIRA_DOMAIN=devanira.domainanda.com ops
 ```
 
 Kalau versi baru gagal dibuka, skrip otomatis kembali ke versi sebelumnya.
+
+## Server tidak bisa resolve (`Temporary failure resolving`)
+
+Artinya server tidak bisa menerjemahkan nama situs ke alamat IP. Cek dulu internetnya:
+
+```
+cd ~
+ping -c 2 1.1.1.1
+ping -c 2 github.com
+```
+
+- **Ping 1.1.1.1 berhasil, tapi ping github.com gagal:** DNS server bermasalah. Perbaiki dengan:
+  ```
+  mkdir -p /etc/systemd/resolved.conf.d
+  printf '[Resolve]\nDNS=1.1.1.1 8.8.8.8\n' > /etc/systemd/resolved.conf.d/dns.conf
+  systemctl restart systemd-resolved
+  ping -c 2 github.com
+  ```
+- **Ping 1.1.1.1 juga gagal:** server tidak terhubung ke internet. Restart VPS dari panel penyedia. Kalau masih gagal, hubungi support penyedia.
+
+Kalau muncul `getcwd() failed`, folder tempat Anda berada sudah dihapus. Ketik `cd ~` lalu ulangi perintahnya.
+
+## Server yang sudah berisi aplikasi lain
+
+Installer menolak berjalan kalau server sudah menjalankan aplikasi lain (situs nginx lain, Node.js selain versi 24, atau port lain yang terbuka). Alasannya, installer mengganti Node.js, mengubah nginx, dan menyalakan firewall, sehingga aplikasi lain bisa berhenti. Pakai VPS baru khusus Devanira. Kalau Anda yakin aplikasi lain boleh terdampak, jalankan:
+
+```
+bash d/ops/install.sh devanira.domainanda.com --force
+```
 
 ## Kalau ada masalah
 

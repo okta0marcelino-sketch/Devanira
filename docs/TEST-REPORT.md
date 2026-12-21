@@ -72,3 +72,12 @@ npm test passed 18 tests. The office case checks:
 - marketing writes promosi.md, while IT and CS write answer.md with their own briefs.
 
 npm run e2e passed with zero axe violations after its checklist assertion moved from raw text to rendered checkboxes. npm run test:http passed. The home baseline was regenerated because the navigation now includes Office. Screenshots confirmed the rendered checklist, the CSV table, the sandboxed website preview, the Office page and a promotion task blocked while AI is off.
+
+## Archive import · 21 Dec
+
+npm test passed 20 tests:
+- **Parsing**: sample exports from ChatGPT (mapping tree with a system message and an empty node), Claude (`chat_messages` with content blocks), Gemini Takeout (HTML response), a `conversations` wrapper and plain `prompt` and `response` pairs all parsed. Unrelated entries were ignored, and text was capped at 6,000 characters.
+- **Storage**: re-importing the same items skipped duplicates, and invalid sources and empty batches were rejected.
+- **Use by AI**: nothing was attached while "use for AI" was off. Once on, only the owner's matching excerpt was attached, not another owner's archive. The recap counted one shared excerpt. A request with no matching words attached nothing, and clearing the archive stopped attachments.
+
+In Chromium, a ChatGPT-style conversations.json was imported through Settings (2 new items) and the consent switch was turned on. Flutter analyze reported no issues and 7 Flutter tests passed, including readable checklist and CSV previews. Real exports from the three services were not tested. Formats can change.

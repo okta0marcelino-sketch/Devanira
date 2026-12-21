@@ -3,6 +3,7 @@ import { migrate, type Tx } from "./db";
 import { classify, render, Unsupported } from "./skills";
 import { brief, briefLanguage } from "./brief";
 import { complete, GatewayClosed, loadConfig, settings } from "./gateway";
+import { archiveForAi, relevant as archiveExcerpts } from "./archive";
 import { notify, recapNotice, summary, type Message } from "./push";
 import { card, recapLanguage, stats } from "./recap";
 import { zoneOf } from "./brief";
@@ -172,6 +173,25 @@ export async function work() {
           .filter(Boolean)
           .join("\n\n")
           .slice(0, 32000);
+      }
+      // With the owner's consent, attach up to three excerpts of their earlier work.
+      const excerpts = (await archiveForAi(sql, owner))
+        ? await archiveExcerpts(sql, owner, prompt)
+        : [];
+      if (excerpts.length) {
+        const refs = excerpts
+          .map((e) => `--- Arsip ${e.source}: ${e.title} ---\n${e.text}`)
+          .join("\n\n");
+        context = [
+          context,
+          "Contoh karya pemilik sebelumnya (referensi gaya dan preferensi):\n" +
+            refs,
+        ]
+          .filter(Boolean)
+          .join("\n\n")
+          .slice(0, 32000);
+        for (let i = 0; i < excerpts.length; i++)
+          await sql`insert into audit(owner,subject,action) values(${owner},${id},'archive_shared')`;
       }
       const out = await complete(
         owner,

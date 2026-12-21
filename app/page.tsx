@@ -48,6 +48,7 @@ import {
 } from "lucide-react";
 import type { Entry, FileInfo, Snapshot, Task } from "../lib/contracts";
 import { labels, examples } from "./strings";
+import { parseExport, type ArchiveItem } from "../lib/archive-parse";
 const nav = {
   home: House,
   office: Briefcase,
@@ -436,6 +437,202 @@ function KilatinSettings({
       {note && <p role="status">{t(note)}</p>}
       {config?.validUntil && (
         <p>{t("aiValid").replace("{date}", date(config.validUntil))}</p>
+      )}
+    </>
+  );
+}
+type ArchiveStats = {
+  total: number;
+  bySource: Record<string, number>;
+  useForAi: boolean;
+};
+// Settings › Archive. Exports are parsed on this device and uploaded in small batches.
+function ArchiveSettings({ t }: { t: (k: string) => string }) {
+  const [stats, setStats] = useState<ArchiveStats>();
+  const [found, setFound] = useState<ArchiveItem[]>([]);
+  const [note, setNote] = useState("");
+  const [working, setWorking] = useState(false);
+  const [pasted, setPasted] = useState("");
+  const load = useCallback(() => {
+    fetch(url + "archive", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : undefined))
+      .then(setStats)
+      .catch(() => {});
+  }, []);
+  useEffect(load, [load]);
+  function read(texts: string[]) {
+    const all: ArchiveItem[] = [];
+    for (const text of texts) {
+      try {
+        all.push(...parseExport(JSON.parse(text)));
+      } catch {
+        setNote("archiveBadJson");
+        return;
+      }
+    }
+    setFound(all);
+    setNote(all.length ? "" : "archiveNothing");
+  }
+  async function upload() {
+    setWorking(true);
+    let added = 0,
+      skipped = 0;
+    try {
+      // Batches stay well under the server's 160 KB request limit.
+      let batch: ArchiveItem[] = [];
+      let size = 0;
+      const send = async () => {
+        if (!batch.length) return;
+        const r = await fetch(url + "archive", {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(batch),
+        });
+        if (!r.ok) throw Error();
+        const res = await r.json();
+        added += res.added;
+        skipped += res.skipped;
+        setNote(t("archiveProgress").replace("{n}", String(added + skipped)));
+        batch = [];
+        size = 0;
+      };
+      for (const i of found) {
+        const bytes = JSON.stringify(i).length * 2;
+        if (size + bytes > 120000 || batch.length >= 200) await send();
+        batch.push(i);
+        size += bytes;
+      }
+      await send();
+      setNote(
+        t("archiveDone")
+          .replace("{added}", String(added))
+          .replace("{skipped}", String(skipped)),
+      );
+      setFound([]);
+      setPasted("");
+      load();
+    } catch {
+      setNote("error");
+    } finally {
+      setWorking(false);
+    }
+  }
+  async function toggle(on: boolean) {
+    const before = stats;
+    if (stats) setStats({ ...stats, useForAi: on });
+    const r = await fetch(url + "archive/settings", {
+      method: "POST",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ useForAi: on }),
+    });
+    if (r.ok) setStats(await r.json());
+    else {
+      setStats(before);
+      setNote("error");
+    }
+  }
+  const count = (src: string) => found.filter((i) => i.source === src).length;
+  return (
+    <>
+      <p>{t("archiveAbout")}</p>
+      <details>
+        <summary>{t("archiveHow")}</summary>
+        <ul>
+          <li>{t("archiveHowChatgpt")}</li>
+          <li>{t("archiveHowClaude")}</li>
+          <li>{t("archiveHowGemini")}</li>
+        </ul>
+      </details>
+      <form onSubmit={(e) => e.preventDefault()}>
+        <label>
+          {t("archiveFiles")}
+          <input
+            type="file"
+            accept=".json,application/json"
+            multiple
+            onChange={(e) => {
+              const files = [...(e.target.files ?? [])];
+              Promise.all(files.map((f) => f.text())).then(read);
+              e.target.value = "";
+            }}
+          />
+        </label>
+        <label>
+          {t("archivePaste")}
+          <textarea
+            value={pasted}
+            onChange={(e) => setPasted(e.target.value)}
+            placeholder='[{"prompt": "…", "response": "…"}]'
+          />
+        </label>
+        {pasted.trim() && (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => read([pasted])}
+          >
+            {t("archiveRead")}
+          </button>
+        )}
+        {found.length > 0 && (
+          <>
+            <p role="status">
+              {t("archiveFound")
+                .replace("{n}", String(found.length))
+                .replace(
+                  "{detail}",
+                  ["chatgpt", "claude", "gemini", "other"]
+                    .filter((s) => count(s))
+                    .map((s) => t("src_" + s) + " " + count(s))
+                    .join(" · "),
+                )}
+            </p>
+            <button
+              type="button"
+              className="primary"
+              disabled={working}
+              onClick={upload}
+            >
+              {t("archiveImport")}
+            </button>
+          </>
+        )}
+      </form>
+      {note && <p role="status">{t(note)}</p>}
+      {stats && (
+        <>
+          <div className="row">
+            {t("archiveStored")}
+            <strong>{stats.total}</strong>
+          </div>
+          <label className="reveal row">
+            <input
+              type="checkbox"
+              checked={stats.useForAi}
+              onChange={(e) => toggle(e.target.checked)}
+            />
+            {t("archiveUse")}
+          </label>
+          <p>{t("archiveUseNote")}</p>
+          {stats.total > 0 && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={async () => {
+                if (!confirm(t("confirm"))) return;
+                await fetch(url + "archive", {
+                  method: "DELETE",
+                  headers: { "Content-Type": "application/json" },
+                });
+                load();
+              }}
+            >
+              {t("archiveClear")}
+            </button>
+          )}
+        </>
       )}
     </>
   );
@@ -1718,6 +1915,8 @@ export default function Workspace() {
                 <option value="rtl">RTL</option>
               </select>
             </label>
+            <h2>{t("archiveTitle")}</h2>
+            <ArchiveSettings t={t} />
             <h2>{t("aiTitle")}</h2>
             <KilatinSettings
               t={t}

@@ -13,6 +13,12 @@ import {
   saveConfig,
 } from "../../../../lib/gateway";
 import { anyDevice, publicKey } from "../../../../lib/push";
+import {
+  addArchive,
+  archiveStats,
+  clearArchive,
+  setUseForAi,
+} from "../../../../lib/archive";
 export const dynamic = "force-dynamic";
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, {
@@ -71,6 +77,21 @@ async function route(
       return res;
     }
     const sql = await migrate();
+    if (resource === "archive") {
+      if (get && !key) return json(await archiveStats(owner));
+      if (post && !key)
+        return json(await addArchive(owner, await body(req)), 201);
+      if (post && key === "settings") {
+        const { useForAi } = z
+          .object({ useForAi: z.boolean() })
+          .strict()
+          .parse(await body(req));
+        await setUseForAi(owner, useForAi);
+        return json(await archiveStats(owner));
+      }
+      if (!key && req.method === "DELETE")
+        return json(await clearArchive(owner));
+    }
     if (resource === "gateway") {
       if (get && !key)
         return json({ ...(await reported()), config: await configSummary() });

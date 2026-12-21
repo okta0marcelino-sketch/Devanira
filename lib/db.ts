@@ -46,6 +46,12 @@ export async function migrate() {
  ALTER TABLE tasks ADD COLUMN IF NOT EXISTS cost_limit bigint CHECK(cost_limit BETWEEN 1 AND 5000000);
  CREATE INDEX IF NOT EXISTS monthly ON ledger(owner,month);
  ALTER TABLE tasks ADD COLUMN IF NOT EXISTS role text;
+ CREATE TABLE IF NOT EXISTS archive(
+ owner text NOT NULL, id uuid NOT NULL DEFAULT gen_random_uuid(), source text NOT NULL, title text NOT NULL,
+ created timestamptz, text text NOT NULL, hash text NOT NULL, added timestamptz NOT NULL DEFAULT now(),
+ tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', title || ' ' || text)) STORED,
+ PRIMARY KEY(owner,id), UNIQUE(owner,hash));
+ CREATE INDEX IF NOT EXISTS archive_tsv ON archive USING gin(tsv);
  ALTER TABLE tasks ADD COLUMN IF NOT EXISTS source uuid;
  CREATE TABLE IF NOT EXISTS runtime(name text PRIMARY KEY, data jsonb NOT NULL, updated timestamptz NOT NULL DEFAULT now());
  `);

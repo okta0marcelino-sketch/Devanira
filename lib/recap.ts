@@ -19,7 +19,7 @@ const copy = {
     receipt: "PRIVACY RECEIPT",
     aiCalls: "Requests sent to AI",
     aiSpend: "AI spend",
-    memory: "Memories shared with AI",
+    memory: "Archive excerpts shared with AI",
     host: "Where my data lives",
     hostValue: "My own server",
     of: "of",
@@ -46,7 +46,7 @@ const copy = {
     receipt: "STRUK PRIVASI",
     aiCalls: "Permintaan ke AI",
     aiSpend: "Biaya AI",
-    memory: "Memori dibagikan ke AI",
+    memory: "Cuplikan arsip ke AI",
     host: "Lokasi data saya",
     hostValue: "Server saya sendiri",
     of: "dari",
@@ -80,6 +80,7 @@ export type Stats = {
   focus: { kind: string; n: number }[];
   aiCalls: number;
   aiSpend: number;
+  shared: number;
   limit: number;
   from: Date;
   to: Date;
@@ -124,6 +125,9 @@ export async function stats(
       where owner=${owner} and state='completed' and kind not in ('brief','recap') and detail not in ('brief','recap')
         and created > ${now}::timestamptz - interval '7 days'
       group by 1 order by n desc, 1 limit 3`;
+  const [archive] =
+    await q`select count(*)::int as n from audit where owner=${owner} and action='archive_shared'
+      and created > ${now}::timestamptz - interval '7 days'`;
   const [ai] =
     await q`select count(*)::int as calls, coalesce(sum(coalesce(actual,reserved)),0)::bigint as spend from ledger
       where owner=${owner} and created > ${now}::timestamptz - interval '7 days'`;
@@ -137,6 +141,7 @@ export async function stats(
     })),
     aiCalls: ai.calls,
     aiSpend: Number(ai.spend),
+    shared: archive.n,
     limit: 5_000_000,
     from: new Date(now.getTime() - 6 * 86400000),
     to: now,
@@ -208,7 +213,7 @@ ${s.focus.length ? `<text x="90" y="990" font-size="28" fill="#C6A76D">${xml(c.f
 <line x1="130" y1="1420" x2="950" y2="1420" stroke="#103D32" stroke-width="3" stroke-dasharray="12 10"/>
 ${row(1490, c.aiCalls, String(s.aiCalls))}
 ${row(1560, c.aiSpend, `${money(s.aiSpend)} ${c.of} ${money(s.limit)}`)}
-${row(1630, c.memory, "0")}
+${row(1630, c.memory, String(s.shared))}
 ${row(1700, c.host, c.hostValue)}
 <line x1="130" y1="1740" x2="950" y2="1740" stroke="#103D32" stroke-width="3" stroke-dasharray="12 10"/>
 </g>
@@ -245,7 +250,7 @@ ${row(1700, c.host, c.hostValue)}
     "",
     `- ${c.aiCalls}: ${s.aiCalls}`,
     `- ${c.aiSpend}: ${money(s.aiSpend)} ${c.of} ${money(s.limit)}`,
-    `- ${c.memory}: 0`,
+    `- ${c.memory}: ${s.shared}`,
     `- ${c.host}: ${c.hostValue}`,
     "",
   ].join("\n");

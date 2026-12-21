@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
+
 import 'routes.dart';
 
 String requestId() {
@@ -63,4 +64,31 @@ class WorkspaceClient {
   Future<dynamic> call(String path, [Map<String, dynamic>? body]) async =>
       jsonDecode(utf8.decode(await bytes(path, body)));
   Future<List> tasks() async => await call(Routes.tasks) as List;
+}
+
+/// Markdown and CSV made easy to read as plain text on a phone.
+String readable(String text) {
+  final lines = text
+      .replaceAll('\r', '')
+      .replaceFirst('\uFEFF', '')
+      .split('\n');
+  return lines
+      .map((l) {
+        final check = RegExp(r'^\s*[-*]\s+\[( |x|X)\]\s+').firstMatch(l);
+        if (check != null)
+          return (check.group(1) == ' ' ? '☐ ' : '☑ ') + l.substring(check.end);
+        final heading = RegExp(r'^#{1,4}\s+').firstMatch(l);
+        if (heading != null) return l.substring(heading.end).toUpperCase();
+        final bullet = RegExp(r'^\s*[-*]\s+').firstMatch(l);
+        if (bullet != null) return '• ' + l.substring(bullet.end);
+        return l;
+      })
+      .join('\n')
+      .replaceAll('**', '')
+      .replaceAllMapped(RegExp(r'\\([\\`*_\[\]<>#|])'), (m) => m[1]!)
+      .replaceAllMapped(
+        RegExp(r'"([^"\n]*)"(,|$)', multiLine: true),
+        (m) => '${m[1]}${m[2] == ',' ? '  |  ' : ''}',
+      )
+      .trim();
 }

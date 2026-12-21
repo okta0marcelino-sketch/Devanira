@@ -140,6 +140,35 @@ cd /root/devanira-ops && git pull && DEVANIRA_DOMAIN=devanira.domainanda.com ops
 
 Kalau versi baru gagal dibuka, skrip otomatis kembali ke versi sebelumnya.
 
+## Server tidak bisa resolve (`Temporary failure resolving`)
+
+Artinya server tidak bisa menerjemahkan nama situs ke alamat IP. Cek dulu internetnya:
+
+```
+cd ~
+ping -c 2 1.1.1.1
+ping -c 2 github.com
+```
+
+- **Ping 1.1.1.1 berhasil, tapi ping github.com gagal:** DNS server bermasalah. Perbaiki dengan:
+  ```
+  mkdir -p /etc/systemd/resolved.conf.d
+  printf '[Resolve]\nDNS=1.1.1.1 8.8.8.8\n' > /etc/systemd/resolved.conf.d/dns.conf
+  systemctl restart systemd-resolved
+  ping -c 2 github.com
+  ```
+- **Ping 1.1.1.1 juga gagal:** server tidak terhubung ke internet. Restart VPS dari panel penyedia. Kalau masih gagal, hubungi support penyedia.
+
+Kalau muncul `getcwd() failed`, folder tempat Anda berada sudah dihapus. Ketik `cd ~` lalu ulangi perintahnya.
+
+## Server yang sudah berisi aplikasi lain
+
+Installer menolak berjalan kalau server sudah menjalankan aplikasi lain (situs nginx lain, Node.js selain versi 24, atau port lain yang terbuka). Alasannya, installer mengganti Node.js, mengubah nginx, dan menyalakan firewall, sehingga aplikasi lain bisa berhenti. Pakai VPS baru khusus Devanira. Kalau Anda yakin aplikasi lain boleh terdampak, jalankan:
+
+```
+DEVANIRA_FORCE=1 bash d/ops/install.sh devanira.domainanda.com emailanda@gmail.com
+```
+
 ## Kalau ada masalah
 
 | Pesan atau gejala | Penyebab dan solusi |

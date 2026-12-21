@@ -18,6 +18,28 @@ die() { printf '\n\033[1;31mBerhenti: %s\033[0m\n' "$*" >&2; exit 1; }
 [[ "$email" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] ||
   die "Tulis email untuk sertifikat HTTPS sebagai argumen kedua."
 
+cd /root
+
+# The server must reach the internet and resolve names before anything else.
+getent hosts github.com >/dev/null ||
+  die "Server ini tidak bisa mengakses internet atau DNS-nya rusak (github.com tidak ditemukan). Lihat bagian 'Server tidak bisa resolve' di docs/PANDUAN-HP.md."
+
+# This installer changes Node.js, nginx and the firewall. Refuse to run on a
+# server that already hosts other apps unless the owner explicitly accepts it.
+if [ "${DEVANIRA_FORCE:-}" != 1 ]; then
+  others=""
+  for f in /etc/nginx/sites-enabled/*; do
+    [ -e "$f" ] || continue
+    case "$(basename "$f")" in default|devanira) ;; *) others="$others nginx:$(basename "$f")" ;; esac
+  done
+  v=$(node -v 2>/dev/null || true)
+  [ -z "$v" ] || [[ "$v" == v24* ]] || others="$others node:$v"
+  ports=$(ss -Hltn 2>/dev/null | awk '{print $4}' | sed 's/.*://' | sort -un |
+    grep -vxE '22|53|80|443|5432|3000' | tr '\n' ' ' || true)
+  [ -z "$ports" ] || others="$others port:${ports% }"
+  [ -z "$others" ] || die "Server ini sudah menjalankan aplikasi lain ($others ). Installer akan mengganti Node.js ke versi 24, mengubah nginx, dan menyalakan firewall yang hanya membuka SSH/HTTP/HTTPS, sehingga aplikasi lain bisa berhenti. Pakai VPS baru (disarankan), atau jalankan ulang dengan DEVANIRA_FORCE=1 di depan perintah kalau Anda yakin."
+fi
+
 say "1/9 Memeriksa DNS $domain"
 apt-get update -qq && apt-get install -y -qq curl dnsutils >/dev/null
 server_ip=$(curl -fsS4 https://api.ipify.org || true)

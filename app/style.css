@@ -668,6 +668,120 @@ form label.reveal input {
   align-self: flex-start;
   gap: 0.4rem;
 }
+.markdown {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.4rem 1.1rem 0.8rem;
+  margin: 0.8rem 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.markdown h2,
+.markdown h3,
+.markdown h4 {
+  font-size: 1.2rem;
+  margin: 1rem 0 0.4rem;
+}
+.markdown h3,
+.markdown h4 {
+  font: 650 1rem/1.4 inherit;
+  font-family: inherit;
+  letter-spacing: 0;
+}
+.markdown p {
+  color: var(--text);
+  margin: 0.5rem 0;
+}
+.markdown ul,
+.markdown ol {
+  padding-inline-start: 1.3rem;
+  margin: 0.4rem 0;
+}
+.markdown li {
+  padding: 0.15rem 0;
+}
+.markdown li.check {
+  list-style: none;
+  margin-inline-start: -1.3rem;
+  display: flex;
+  gap: 0.55rem;
+  align-items: baseline;
+}
+.markdown code {
+  background: var(--tint);
+  border-radius: 6px;
+  padding: 0.05rem 0.35rem;
+  font-size: 0.92em;
+}
+.tablewrap {
+  overflow-x: auto;
+  margin: 0.8rem 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.tablewrap table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.92rem;
+}
+.tablewrap th,
+.tablewrap td {
+  padding: 0.5rem 0.7rem;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  white-space: nowrap;
+}
+.tablewrap th {
+  background: var(--tint);
+  font-weight: 650;
+}
+.sitepreview {
+  width: 100%;
+  height: min(70vh, 34rem);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  margin: 0.8rem 0;
+}
+.rolebadge {
+  display: table;
+  font-size: 0.8rem;
+  font-weight: 650;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--primary);
+  margin-top: 0.6rem;
+}
+.rolebadge.r-marketing,
+.staff.r-marketing .tile {
+  background: var(--soft);
+  color: var(--maroon);
+}
+.staff .stafftitle {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  margin-bottom: 0.6rem;
+}
+.staff .stafftitle small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.staff form {
+  border: 0;
+  padding: 0;
+  margin: 0.4rem 0;
+}
+.staff textarea {
+  min-height: 4.5rem;
+}
+.actions .secondary svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
 @media (max-width: 63.99rem) {
   .shell {
     display: block;

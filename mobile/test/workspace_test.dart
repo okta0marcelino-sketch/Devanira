@@ -7,6 +7,18 @@ import 'package:devanira/main.dart';
 import 'package:devanira/push.dart';
 
 void main() {
+  test('results read cleanly without sharing', () {
+    expect(
+      readable(
+        '# Checklist\n\n- [ ] Pesan tempat\n- [x] **Undang** tamu\n- Catatan \\*penting\\*',
+      ),
+      'CHECKLIST\n\n☐ Pesan tempat\n☑ Undang tamu\n• Catatan *penting*',
+    );
+    expect(
+      readable('\uFEFF"Barang","Jumlah"\r\n"Buku","12"'),
+      'Barang  |  Jumlah\nBuku  |  12',
+    );
+  });
   test('native push registration matches the server contract', () {
     final token = 'fcm:${'x' * 150}';
     expect(registration(token, 'ipados', '  iPad  '), {

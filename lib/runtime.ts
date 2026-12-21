@@ -3,6 +3,7 @@ import { migrate, type Tx } from "./db";
 import { classify, render, Unsupported } from "./skills";
 import { brief, briefLanguage } from "./brief";
 import { complete, GatewayClosed, loadConfig, settings } from "./gateway";
+import { archiveForAi, relevant as archiveExcerpts } from "./archive";
 import { notify, recapNotice, summary, type Message } from "./push";
 import { card, recapLanguage, stats } from "./recap";
 import { zoneOf } from "./brief";
@@ -148,28 +149,66 @@ export async function work() {
   try {
     const kind = task.kind === "auto" ? classify(prompt) : task.kind;
     if (steps < 4) throw new Unsupported("steps");
-    if (task.mode === "expert" || kind === "unknown") {
+    if (task.role || task.mode === "expert" || kind === "unknown") {
       // Economy never leaves the host. Other modes use the metered gateway when open.
       if (task.mode !== "economy") await loadConfig();
       if (task.mode === "economy" || !settings().open)
         throw new Unsupported("gateway");
       if (!(await record("running", "model"))) return true;
       dispatched = true;
+      // Staff work from the text results of the source task (owner-checked at enqueue).
+      let context = attachment ?? null;
+      if (task.source) {
+        const parts =
+          await sql`select f.name, f.body from files f join tasks t on t.owner=f.owner and t.id=f.task
+            where f.owner=${owner} and f.task=${task.source} and t.state='completed'
+              and f.mime in ('text/markdown','text/plain','text/csv','text/html','application/x-subrip')
+            order by f.name`;
+        const [origin] =
+          await sql`select prompt from tasks where owner=${owner} and id=${task.source}`;
+        context = [
+          origin ? "Permintaan asal: " + origin.prompt : "",
+          ...parts.map((f) => `--- ${f.name} ---\n${f.body.toString("utf8")}`),
+        ]
+          .filter(Boolean)
+          .join("\n\n")
+          .slice(0, 32000);
+      }
+      // With the owner's consent, attach up to three excerpts of their earlier work.
+      const excerpts = (await archiveForAi(sql, owner))
+        ? await archiveExcerpts(sql, owner, prompt)
+        : [];
+      if (excerpts.length) {
+        const refs = excerpts
+          .map((e) => `--- Arsip ${e.source}: ${e.title} ---\n${e.text}`)
+          .join("\n\n");
+        context = [
+          context,
+          "Contoh karya pemilik sebelumnya (referensi gaya dan preferensi):\n" +
+            refs,
+        ]
+          .filter(Boolean)
+          .join("\n\n")
+          .slice(0, 32000);
+        for (let i = 0; i < excerpts.length; i++)
+          await sql`insert into audit(owner,subject,action) values(${owner},${id},'archive_shared')`;
+      }
       const out = await complete(
         owner,
         id,
         lease,
         task.attempt,
         prompt,
-        attachment ?? null,
+        context,
         signal.signal,
+        task.role ?? null,
       );
       if (!(await record("validating", "model"))) return true;
       await record(
         "completed",
         out.settled ? "model" : "modelHold",
         async (q) => {
-          await q`insert into files(owner,task,name,mime,body) values(${owner},${id},'answer.md','text/markdown',${Buffer.from(out.text + (out.truncated ? "\n\n…\n" : "\n"))})`;
+          await q`insert into files(owner,task,name,mime,body) values(${owner},${id},${task.role === "marketing" ? "promosi.md" : "answer.md"},'text/markdown',${Buffer.from(out.text + (out.truncated ? "\n\n…\n" : "\n"))})`;
         },
       );
       return true;

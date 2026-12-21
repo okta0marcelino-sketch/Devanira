@@ -16,7 +16,7 @@ A 1080 × 1920 story card that a person can post to Instagram, TikTok, WhatsApp 
 - **Fox rank**: Sleepy (0), Explorer (1–4), Hunter (5–14) and Legend (15+). The mascot grows with the rank and is dimmed on an empty week.
 - **Streak**: consecutive days with a finished task in the owner's time zone. Today may still be empty without breaking it.
 - **Focus bar**: the top three kinds of work and the busiest day.
-- **Privacy receipt**: requests sent to AI, AI spend against the $5 ceiling, memories shared with AI (always 0) and "My own server". Neither Dots nor Muse can make these claims about themselves.
+- **Privacy receipt**: requests sent to AI, AI spend against the $5 ceiling, archive excerpts shared with AI (0 unless the owner turned the archive on) and "My own server". Neither Dots nor Muse can make these claims about themselves.
 - **No private content**: no task text, file names or memory. The Markdown alternative text lists the same numbers.
 
 Entry points include Home › Today › My week, the Flutter home card, prompts such as "weekly recap" or "rekap mingguan", and a weekly routine in Automations. A notification announces "Your week is ready to share". The Share button opens the system share sheet with the image file. Unsupported browsers download it.
@@ -35,6 +35,6 @@ There is no analytics in this build. Before measuring, add opt-in counting for t
 ## Guardrails
 
 - Never put task text on the card, even as an option. A shared screenshot is permanent.
-- The "0 memories shared" line is true by construction. The gateway never sends memory (lib/gateway.ts). If that changes, the line must count real sends.
+- Memory notes are never sent to AI. The receipt counts every archive excerpt attached to an AI request (audit action `archive_shared`), so the line always shows real sends.
 - AI spend uses settled charges plus unresolved holds, so it never understates spending.
 - Ranks reward finished work, not AI usage, so they do not encourage spending.

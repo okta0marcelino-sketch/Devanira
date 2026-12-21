@@ -769,7 +769,7 @@ test("weekly recap card counts streaks in the owner's zone, ranks the fox and ne
   assert.match(text, /- 4 tugas selesai · Rubah Penjelajah/);
   assert.match(text, /- 3 hari beruntun/);
   assert.match(text, /- Daftar tugas: 3\n- Poster: 1/);
-  assert.match(text, /Memori dibagikan ke AI: 0/);
+  assert.match(text, /Cuplikan arsip ke AI: 0/);
   assert.doesNotMatch(text, /secret merger/);
   // A streak survives an empty today but not an empty yesterday.
   const s = await sql.begin((q) => stats(q, me, randomUUID(), "UTC"));
@@ -919,4 +919,299 @@ test("owner-saved Kilatin settings open the gateway, keep the key write-only and
     "gateway",
   );
   assert.equal(auths.length, 1);
+});
+test("office staff use their brief, marketing promotes an owned result and stays closed without AI", async (t) => {
+  const keys = [
+    "KILATIN_ENABLED",
+    "KILATIN_API_KEY",
+    "KILATIN_PRICES",
+    "KILATIN_MODEL",
+    "KILATIN_SETTLE",
+    "KILATIN_TASK_CAP",
+  ];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  t.after(() => {
+    for (const k of keys)
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+  });
+  for (const k of keys) delete process.env[k];
+  const me = randomUUID();
+  const source = await create(me, {
+    prompt: "Checklist: Kue lapis legit, Bolu pandan, Pesan H-2",
+    requestId: randomUUID(),
+  });
+  while (await work());
+  const pending = await create(me, {
+    prompt: "Checklist: belum jalan",
+    requestId: randomUUID(),
+  });
+  const stranger = await create("someone-else", {
+    prompt: "Checklist: rahasia",
+    requestId: randomUUID(),
+  });
+  while (await work());
+  await sql`update tasks set state='queued' where id=${pending}`;
+  const promote = (src: string, role: string | null = "marketing") =>
+    create(me, {
+      prompt: "Buat promosi soft selling",
+      role,
+      source: src,
+      requestId: randomUUID(),
+    });
+  await assert.rejects(promote(stranger), /Source unavailable/);
+  await assert.rejects(promote(pending), /Source unavailable/);
+  await assert.rejects(promote(source, null), /Choose a staff role/);
+  await assert.rejects(
+    create(me, { prompt: "x", role: "hr", requestId: randomUUID() }),
+  );
+  // Without AI the staff task is blocked, not answered locally.
+  const closed = await promote(source);
+  while (await work());
+  assert.deepEqual(
+    (await sql`select state, detail from tasks where id=${closed}`)[0],
+    { state: "blocked", detail: "gateway" },
+  );
+  process.env.KILATIN_ENABLED = "1";
+  process.env.KILATIN_API_KEY = "sk-kilat-synthetic-fixture";
+  process.env.KILATIN_PRICES = JSON.stringify({
+    "gpt-4o-mini": {
+      input: 300000,
+      output: 1200000,
+      validUntil: "2099-01-01T00:00:00Z",
+    },
+  });
+  const bodies: { system: string; user: string }[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (_url: string, opts: RequestInit) => {
+      const b = JSON.parse(String(opts.body));
+      bodies.push({
+        system: b.messages[0].content,
+        user: b.messages[1].content,
+      });
+      return Response.json({
+        model: b.model,
+        choices: [{ message: { content: "## Caption Instagram\nHalo." } }],
+        usage: { prompt_tokens: 5, completion_tokens: 2 },
+      });
+    },
+  );
+  const id = await promote(source);
+  while (await work());
+  assert.deepEqual((await sql`select state from tasks where id=${id}`)[0], {
+    state: "completed",
+  });
+  const [file] = await sql`select name, body from files where task=${id}`;
+  assert.equal(file.name, "promosi.md");
+  assert.match(bodies[0].system, /soft selling/);
+  assert.match(bodies[0].system, /Never invent prices/);
+  assert.match(
+    bodies[0].user,
+    /<attachment>[\s\S]*Permintaan asal: Checklist: Kue lapis legit[\s\S]*- \[ \] Bolu pandan/,
+  );
+  assert.doesNotMatch(bodies[0].user, /rahasia/);
+  // IT and CS use their own briefs and write answer.md.
+  const it = await create(me, {
+    prompt: "Wi-Fi kantor putus-putus",
+    role: "it",
+    requestId: randomUUID(),
+  });
+  const cs = await create(me, {
+    prompt: "Pelanggan komplain pesanan telat",
+    role: "cs",
+    requestId: randomUUID(),
+  });
+  while (await work());
+  assert.match(
+    bodies[1].system + bodies[2].system,
+    /IT support specialist[\s\S]*customer service specialist|customer service specialist[\s\S]*IT support specialist/,
+  );
+  for (const x of [it, cs])
+    assert.equal(
+      (await sql`select name from files where task=${x}`)[0].name,
+      "answer.md",
+    );
+});
+test("chat exports from ChatGPT, Claude and Gemini parse into archive items", async () => {
+  const { parseExport } = await import("../lib/archive-parse");
+  const chatgpt = [
+    {
+      title: "Caption kue",
+      create_time: 1734000000,
+      mapping: {
+        b: {
+          message: {
+            author: { role: "assistant" },
+            create_time: 2,
+            content: { content_type: "text", parts: ["Ini caption hangat."] },
+          },
+        },
+        a: {
+          message: {
+            author: { role: "user" },
+            create_time: 1,
+            content: {
+              content_type: "text",
+              parts: ["Buat caption kue lapis"],
+            },
+          },
+        },
+        s: {
+          message: {
+            author: { role: "system" },
+            create_time: 0,
+            content: { parts: ["hidden system"] },
+          },
+        },
+        r: { message: null },
+      },
+    },
+  ];
+  const [g] = parseExport(chatgpt);
+  assert.equal(g.source, "chatgpt");
+  assert.equal(g.title, "Caption kue");
+  assert.equal(
+    g.text,
+    "Saya: Buat caption kue lapis\n\nAI: Ini caption hangat.",
+  );
+  assert.equal(g.created, "2024-12-12T10:40:00.000Z");
+  const claude = [
+    {
+      name: "Balasan CS",
+      created_at: "2026-11-01T08:00:00Z",
+      chat_messages: [
+        { sender: "human", text: "Pelanggan marah" },
+        {
+          sender: "assistant",
+          text: "",
+          content: [{ type: "text", text: "Mohon maaf kak" }],
+        },
+      ],
+    },
+  ];
+  assert.deepEqual(parseExport(claude)[0], {
+    source: "claude",
+    title: "Balasan CS",
+    created: "2026-11-01T08:00:00.000Z",
+    text: "Saya: Pelanggan marah\n\nAI: Mohon maaf kak",
+  });
+  const gemini = [
+    {
+      header: "Gemini Apps",
+      title: "Prompted ide konten Natal",
+      time: "2026-12-01T01:00:00Z",
+      safeHtmlItem: [{ html: "<p>Ide 1 &amp; 2</p><p>Ide 3</p>" }],
+    },
+  ];
+  const [ge] = parseExport(gemini);
+  assert.equal(ge.source, "gemini");
+  assert.equal(ge.title, "ide konten Natal");
+  assert.match(ge.text, /AI: Ide 1 & 2\nIde 3/);
+  assert.equal(parseExport({ conversations: claude }).length, 1);
+  assert.deepEqual(
+    parseExport([{ prompt: "Tulis slogan", response: "Manis setiap hari" }])[0]
+      .text,
+    "Saya: Tulis slogan\n\nAI: Manis setiap hari",
+  );
+  assert.equal(parseExport([{ unrelated: 1 }, 5, null]).length, 0);
+  const long = parseExport([{ prompt: "x".repeat(9000), response: "y" }])[0];
+  assert.ok(long.text.length <= 6000);
+});
+test("the owner's archive is attached to AI requests only with consent, counted, isolated and erasable", async (t) => {
+  const { addArchive, archiveStats, setUseForAi, clearArchive } =
+    await import("../lib/archive");
+  const { stats } = await import("../lib/recap");
+  const keys = [
+    "KILATIN_ENABLED",
+    "KILATIN_API_KEY",
+    "KILATIN_PRICES",
+    "KILATIN_MODEL",
+    "KILATIN_SETTLE",
+    "KILATIN_TASK_CAP",
+  ];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  t.after(() => {
+    for (const k of keys)
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+  });
+  process.env.KILATIN_ENABLED = "1";
+  process.env.KILATIN_API_KEY = "sk-kilat-synthetic-fixture";
+  process.env.KILATIN_PRICES = JSON.stringify({
+    "gpt-4o-mini": {
+      input: 300000,
+      output: 1200000,
+      validUntil: "2099-01-01T00:00:00Z",
+    },
+  });
+  const me = randomUUID();
+  const items = [
+    {
+      source: "chatgpt",
+      title: "Caption lapis legit",
+      text: "Saya: Buat caption lapis legit\n\nAI: Gaya santai, pakai emoji secukupnya, sapa dengan kak.",
+    },
+    {
+      source: "claude",
+      title: "Laporan keuangan",
+      text: "Saya: Ringkas laporan laba rugi\n\nAI: Pakai tabel.",
+    },
+  ];
+  assert.deepEqual(await addArchive(me, items), { added: 2, skipped: 0 });
+  assert.deepEqual(await addArchive(me, items), { added: 0, skipped: 2 });
+  await assert.rejects(
+    addArchive(me, [{ source: "bing", title: "x", text: "y" }]),
+  );
+  await assert.rejects(addArchive(me, []));
+  await addArchive("intruder", [
+    {
+      source: "other",
+      title: "Lapis rahasia",
+      text: "lapis legit resep rahasia pesaing",
+    },
+  ]);
+  assert.deepEqual(await archiveStats(me), {
+    total: 2,
+    bySource: { chatgpt: 1, claude: 1 },
+    useForAi: false,
+  });
+  const users: string[] = [];
+  t.mock.method(globalThis, "fetch", async (_u: string, opts: RequestInit) => {
+    const b = JSON.parse(String(opts.body));
+    users.push(b.messages[1].content);
+    return Response.json({
+      model: b.model,
+      choices: [{ message: { content: "ok" } }],
+      usage: { prompt_tokens: 3, completion_tokens: 1 },
+    });
+  });
+  const ask = async () => {
+    await create(me, {
+      prompt: "Promosikan lapis legit untuk Natal",
+      role: "marketing",
+      requestId: randomUUID(),
+    });
+    while (await work());
+  };
+  // Off by default: nothing from the archive leaves the server.
+  await ask();
+  assert.doesNotMatch(users[0], /Arsip/);
+  await setUseForAi(me, true);
+  await ask();
+  assert.match(
+    users[1],
+    /Contoh karya pemilik sebelumnya[\s\S]*Arsip chatgpt: Caption lapis legit[\s\S]*sapa dengan kak/,
+  );
+  assert.doesNotMatch(users[1], /Laporan keuangan|resep rahasia pesaing/);
+  const s = await sql.begin((q) => stats(q, me, randomUUID(), "UTC"));
+  assert.equal(s.shared, 1);
+  // A request with no matching words attaches nothing.
+  await create(me, { prompt: "Halo", role: "cs", requestId: randomUUID() });
+  while (await work());
+  assert.doesNotMatch(users[2], /Arsip/);
+  assert.deepEqual(await clearArchive(me), { removed: 2 });
+  await ask();
+  assert.doesNotMatch(users[3], /Arsip/);
 });

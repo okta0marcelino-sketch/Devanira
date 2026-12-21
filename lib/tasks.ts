@@ -37,14 +37,22 @@ export async function enqueue(q: Tx, owner: string, input: unknown) {
     ).length
   )
     throw new Problem("Project unavailable");
+  if (t.source && !t.role) throw new Problem("Choose a staff role");
+  if (
+    t.source &&
+    !(
+      await q`select id from tasks where owner=${owner} and id=${t.source} and state='completed'`
+    ).length
+  )
+    throw new Problem("Source unavailable");
   const [added] =
-    await q`insert into tasks(owner,request_id,prompt,kind,mode,project,attachment) values(${owner},${t.requestId},${t.prompt},${t.kind},${t.mode},${t.project},${t.attachment}) on conflict do nothing returning id`;
+    await q`insert into tasks(owner,request_id,prompt,kind,mode,project,attachment,role,source) values(${owner},${t.requestId},${t.prompt},${t.kind},${t.mode},${t.project},${t.attachment},${t.role},${t.source}) on conflict do nothing returning id`;
   if (added) {
     await event(q, owner, added.id, "queued");
     return added.id as string;
   }
   const [same] =
-    await q`select id from tasks where owner=${owner} and request_id=${t.requestId} and prompt=${t.prompt} and mode=${t.mode} and kind=${t.kind} and project is not distinct from ${t.project} and attachment is not distinct from ${t.attachment}`;
+    await q`select id from tasks where owner=${owner} and request_id=${t.requestId} and prompt=${t.prompt} and mode=${t.mode} and kind=${t.kind} and project is not distinct from ${t.project} and attachment is not distinct from ${t.attachment} and role is not distinct from ${t.role} and source is not distinct from ${t.source}`;
   if (!same) throw new Problem("Request ID already used", 409);
   return same.id as string;
 }
@@ -75,7 +83,7 @@ export async function transition(owner: string, id: string, action: string) {
 export async function snapshot(owner: string) {
   const sql = await migrate();
   const tasks =
-    await sql`select id,prompt,kind,state,detail,mode,project,created from tasks where owner=${owner} order by created desc limit 100`;
+    await sql`select id,prompt,kind,state,detail,mode,project,role,source,created from tasks where owner=${owner} order by created desc limit 100`;
   const files =
     await sql`select id,task,name,created,mime from files where owner=${owner} order by created desc limit 250`;
   const rows =

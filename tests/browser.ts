@@ -78,14 +78,15 @@ try {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.getByRole("button", { name: "Start task" }).click();
   await page.locator(".content > .status.completed").waitFor();
+  // Markdown results render as a checklist, not raw text.
   await page
-    .locator("pre")
+    .locator(".markdown li.check")
     .filter({ hasText: "Invite speakers" })
     .first()
     .waitFor();
-  assert.match(
-    await page.locator("pre").first().innerText(),
-    /Invite speakers/,
+  assert.equal(
+    await page.locator(".markdown li.check input[type=checkbox]").count(),
+    4,
   );
   const download = page.waitForEvent("download");
   await page.locator("a[download]").first().click();

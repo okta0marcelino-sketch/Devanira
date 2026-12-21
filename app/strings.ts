@@ -47,6 +47,99 @@ export const labels = {
     "AI nonaktif hingga harga dan batas Kilatin diverifikasi. Coba contoh lokal dalam mode Otomatis.",
   ],
   notifications: ["Notifications", "Notifikasi"],
+  office: ["Office", "Kantor"],
+  archiveTitle: ["Archive of your work", "Arsip karya Anda"],
+  archiveAbout: [
+    "Import your chats from ChatGPT, Claude or Gemini. When you allow it, staff read the three most relevant excerpts for each request so answers follow your tone and preferences. The archive stays on your server and is never used to train a model.",
+    "Impor chat Anda dari ChatGPT, Claude, atau Gemini. Kalau diizinkan, staf membaca tiga cuplikan paling relevan untuk setiap permintaan, sehingga jawaban mengikuti gaya dan preferensi Anda. Arsip tetap di server Anda dan tidak dipakai untuk melatih model.",
+  ],
+  archiveHow: ["How to export", "Cara mengekspor"],
+  archiveHowChatgpt: [
+    "ChatGPT: Settings › Data controls › Export data. Open the email link and use conversations.json.",
+    "ChatGPT: Settings › Data controls › Export data. Buka tautan di email, lalu pakai conversations.json.",
+  ],
+  archiveHowClaude: [
+    "Claude: Settings › Privacy › Export data. Use conversations.json from the download.",
+    "Claude: Settings › Privacy › Export data. Pakai conversations.json dari unduhan.",
+  ],
+  archiveHowGemini: [
+    "Gemini: takeout.google.com › My Activity › Gemini Apps, format JSON. Use MyActivity.json.",
+    "Gemini: takeout.google.com › Aktivitas Saya › Gemini Apps, format JSON. Pakai MyActivity.json.",
+  ],
+  archiveFiles: ["Export files (.json)", "File ekspor (.json)"],
+  archivePaste: ["Or paste JSON", "Atau tempel JSON"],
+  archiveRead: ["Read pasted JSON", "Baca JSON yang ditempel"],
+  archiveFound: [
+    "Found {n} conversations ({detail}).",
+    "Ditemukan {n} percakapan ({detail}).",
+  ],
+  archiveImport: ["Import to archive", "Impor ke arsip"],
+  archiveProgress: ["Uploading… {n}", "Mengunggah… {n}"],
+  archiveDone: [
+    "Done: {added} new, {skipped} already in the archive.",
+    "Selesai: {added} baru, {skipped} sudah ada di arsip.",
+  ],
+  archiveBadJson: [
+    "That isn't valid JSON. Choose the original export file.",
+    "Itu bukan JSON yang valid. Pilih file ekspor aslinya.",
+  ],
+  archiveNothing: [
+    "No conversations found in that file.",
+    "Tidak ada percakapan di file itu.",
+  ],
+  archiveStored: ["Conversations in archive", "Percakapan di arsip"],
+  archiveUse: ["Let staff use the archive", "Izinkan staf memakai arsip"],
+  archiveUseNote: [
+    "Up to three short excerpts are sent to Kilatin with each AI request and counted on your privacy receipt.",
+    "Maksimal tiga cuplikan pendek ikut dikirim ke Kilatin di setiap permintaan AI, dan dihitung di struk privasi Anda.",
+  ],
+  archiveClear: ["Delete the whole archive", "Hapus seluruh arsip"],
+  src_chatgpt: ["ChatGPT", "ChatGPT"],
+  src_claude: ["Claude", "Claude"],
+  src_gemini: ["Gemini", "Gemini"],
+  src_other: ["Other", "Lainnya"],
+  officeAbout: [
+    "Your AI staff. Each one answers with its own expertise through the AI gateway, and every result opens right here.",
+    "Staf AI Anda. Masing-masing menjawab sesuai keahliannya lewat AI Kilatin, dan setiap hasil langsung bisa dibuka di sini.",
+  ],
+  officeNeedsAi: [
+    "Staff need AI. Turn it on in",
+    "Staf membutuhkan AI. Nyalakan di",
+  ],
+  staff_it: ["IT Support", "IT Support"],
+  staff_cs: ["Customer Service", "Customer Service"],
+  staff_marketing: ["Marketing", "Marketing"],
+  staffAbout_it: [
+    "Fixes devices, networks, accounts and apps step by step.",
+    "Membantu masalah perangkat, jaringan, akun, dan aplikasi langkah demi langkah.",
+  ],
+  staffAbout_cs: [
+    "Drafts warm, ready-to-send replies for customers.",
+    "Menyusun balasan pelanggan yang ramah dan siap kirim.",
+  ],
+  staffAbout_marketing: [
+    "Soft-selling copy for Instagram, WhatsApp and Threads, without hard pressure or made-up claims.",
+    "Materi soft selling untuk Instagram, WhatsApp, dan Threads, tanpa paksaan atau klaim yang dikarang.",
+  ],
+  staffHint_it: [
+    "Example: The office printer shows offline on two laptops.",
+    "Contoh: Printer kantor terbaca offline di dua laptop.",
+  ],
+  staffHint_cs: [
+    "Example: A customer says their order is three days late.",
+    "Contoh: Pelanggan bilang pesanannya terlambat tiga hari.",
+  ],
+  staffHint_marketing: [
+    "Example: Promote our homemade lapis legit for Christmas orders.",
+    "Contoh: Promosikan kue lapis legit buatan rumah untuk pesanan Natal.",
+  ],
+  askStaff: ["Your request", "Permintaan Anda"],
+  sendStaff: ["Send to staff", "Kirim ke staf"],
+  promote: ["Promote", "Promosikan"],
+  promotePrompt: [
+    "Create soft-selling promotion material from this result.",
+    "Buat materi promosi soft selling dari hasil ini.",
+  ],
   aiTitle: ["AI Kilatin", "AI Kilatin"],
   aiAbout: [
     "Expert and open questions go to one Kilatin model. Every request reserves its worst-case cost within the $5 monthly limit first. Memory is never sent.",

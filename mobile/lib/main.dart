@@ -283,6 +283,22 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
     });
   }
 
+  /// Hands a finished result to the Marketing staff for soft-selling copy.
+  Future<void> promote(String source) => protect(() async {
+    final created = await client.call(Routes.tasks, {
+      'requestId': requestId(),
+      'prompt': t(
+        'Create soft-selling promotion material from this result.',
+        'Buat materi promosi soft selling dari hasil ini.',
+      ),
+      'role': 'marketing',
+      'source': source,
+    });
+    if (!mounted) return;
+    setState(() => selected = created);
+    await sync();
+  });
+
   /// Starts a shareable weekly recap card.
   Future<void> recap() => protect(() async {
     final created = await client.call(Routes.tasks, {
@@ -498,6 +514,38 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
                 ),
               ),
             ),
+        // Text results are readable right here, without sharing first.
+        for (final f in item['files'])
+          if (const [
+            'text/markdown',
+            'text/plain',
+            'text/csv',
+          ].contains(f['mime']))
+            Card(
+              margin: const EdgeInsets.symmetric(vertical: 8),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: FutureBuilder<Uint8List>(
+                  future: previews.putIfAbsent(
+                    f['id'],
+                    () => client.bytes('${Routes.artifacts}/${f["id"]}'),
+                  ),
+                  builder: (context, snap) => snap.hasData
+                      ? SelectableText(
+                          readable(
+                            utf8.decode(snap.data!, allowMalformed: true),
+                          ),
+                        )
+                      : const LinearProgressIndicator(),
+                ),
+              ),
+            ),
+        if (state == 'completed' && item['role'] != 'marketing')
+          OutlinedButton.icon(
+            onPressed: busy ? null : () => promote(item['id']),
+            icon: const Icon(Icons.campaign_outlined),
+            label: Text(t('Promote', 'Promosikan')),
+          ),
         for (final f in item['files'])
           Builder(
             builder: (button) => ListTile(

@@ -542,6 +542,19 @@ li {
   width: min(92%, 26rem);
   margin: 15vh auto;
 }
+form label.reveal {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  color: var(--muted);
+}
+form label.reveal input {
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  accent-color: var(--primary);
+}
 [dir="rtl"] .profile svg,
 [dir="rtl"] .link svg {
   transform: scaleX(-1);

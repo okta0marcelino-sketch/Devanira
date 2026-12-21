@@ -18,7 +18,10 @@ previous=$(readlink -f "$root/current" || true)
 ln -sfn "$release" "$root/current.new" && mv -T "$root/current.new" "$root/current"
 sudo systemctl restart devanira-web devanira-worker
 sleep 3
-if ! curl -fsS -o /dev/null https://"${DEVANIRA_DOMAIN:?Set DEVANIRA_DOMAIN}"/; then
+# The domain defaults to APP_ORIGIN in web.env, so a plain "bash ops/deploy.sh" works.
+domain=${DEVANIRA_DOMAIN:-$(sed -n 's#^APP_ORIGIN=https://##p' /etc/devanira/web.env 2>/dev/null || true)}
+[ -n "$domain" ] || { echo "Set DEVANIRA_DOMAIN or APP_ORIGIN in /etc/devanira/web.env" >&2; exit 1; }
+if ! curl -fsS -o /dev/null "https://$domain/"; then
   echo "Health check failed. Rolling back to $previous" >&2
   [ -n "$previous" ] && ln -sfn "$previous" "$root/current" && sudo systemctl restart devanira-web devanira-worker
   exit 1

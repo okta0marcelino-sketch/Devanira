@@ -183,6 +183,11 @@ export const labels = {
     "Tindakan gagal. Periksa masukan dan coba lagi.",
   ],
   signIn: ["Sign in", "Masuk"],
+  wrongKey: [
+    "That key doesn't match this workspace. Check each character and try again.",
+    "Kunci tidak cocok dengan ruang kerja ini. Periksa setiap karakter lalu coba lagi.",
+  ],
+  showKey: ["Show key", "Tampilkan kunci"],
   key: ["Workspace key", "Kunci ruang kerja"],
   logout: ["Sign out", "Keluar"],
   name: ["Name", "Nama"],

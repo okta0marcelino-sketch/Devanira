@@ -135,7 +135,8 @@ sudo -u postgres psql -qAtc 'select 1' >/dev/null || die "PostgreSQL tidak bisa 
 secrets=/root/devanira-credentials.txt
 if [ ! -f /etc/devanira/web.env ]; then
   dbpass=$(openssl rand -hex 24)
-  owner=$(openssl rand -base64 48 | tr -d '\n/+=' | cut -c1-48)
+  # Lowercase hex: easy to read from a photo and type on a phone.
+  owner=$(openssl rand -hex 24)
   sudo -u postgres psql -qc "DO \$\$BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='devanira') THEN CREATE ROLE devanira LOGIN; END IF; END\$\$;"
   sudo -u postgres psql -qc "ALTER ROLE devanira PASSWORD '$dbpass';"
   [ "$(sudo -u postgres psql -tAc "select 1 from pg_database where datname='devanira'")" = 1 ] ||

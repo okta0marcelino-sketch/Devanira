@@ -130,7 +130,8 @@ export default function Workspace() {
   const [project, setProject] = useState(""),
     [offset, setOffset] = useState(0),
     [upload, setUpload] = useState<{ name: string; text: string }>();
-  const [locked, lock] = useState(false);
+  const [locked, lock] = useState(false),
+    [reveal, setReveal] = useState(false);
   const [message, msg] = useState(""),
     [busy, setBusy] = useState(false),
     [store, save] = useState<Snapshot & { local: boolean }>();
@@ -1363,7 +1364,18 @@ export default function Workspace() {
         <form
           onSubmit={submit((f) =>
             perform(async () => {
-              await api("session", { token: f.get("key") });
+              try {
+                // Pasted keys often carry a trailing space or line break.
+                await api("session", {
+                  token: String(f.get("key") ?? "").trim(),
+                });
+              } catch (e) {
+                // A 401 here means the key did not match; say so instead of
+                // silently showing the same form again.
+                throw e instanceof Error && e.message === "signIn"
+                  ? Error("wrongKey")
+                  : e;
+              }
               await load();
             }),
           )}
@@ -1374,11 +1386,22 @@ export default function Workspace() {
           <label>
             {t("key")}
             <input
-              type="password"
+              type={reveal ? "text" : "password"}
               autoComplete="current-password"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               name="key"
               required
             />
+          </label>
+          <label className="reveal">
+            <input
+              type="checkbox"
+              checked={reveal}
+              onChange={(e) => setReveal(e.target.checked)}
+            />
+            {t("showKey")}
           </label>
           <button className="primary">{t("signIn")}</button>
         </form>

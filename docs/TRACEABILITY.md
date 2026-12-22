@@ -16,7 +16,7 @@ Sumber: Devanira Master Audit 2027–2036. Keadaan: versi 1.1.0, 22 Desember 202
 - **IMPLEMENTED** berarti ada kode atau dokumen yang berfungsi untuk satu pemilik ruang kerja. Ini bukan bukti siap untuk jumlah pengguna tertentu.
 - **PARTIALLY IMPLEMENTED** berarti sebagian berfungsi. Kolom sisa menjelaskan kekurangannya.
 - **Hasil tes PASSED** hanya mencakup bagian yang ada di kolom tes. NOT EXECUTED berarti tidak ada tes.
-- Tes AI memakai jawaban tiruan. Belum ada panggilan ke model Kilatin sungguhan.
+- Tes AI otomatis memakai jawaban tiruan. Uji dengan model sungguhan dijalankan terpisah di server: lihat [TEST-REPORT](TEST-REPORT.md).
 - Kriteria terima setiap butir: kalimat rekomendasinya terpenuhi, tes di kolom tes lulus, dan kolom sisa kosong.
 
 ## Penghalang utama
@@ -24,7 +24,7 @@ Sumber: Devanira Master Audit 2027–2036. Keadaan: versi 1.1.0, 22 Desember 202
 | Kode | Penghalang | Yang dibutuhkan |
 |---|---|---|
 | B1 | Hermes belum bisa menjalankan pekerjaan. Adapter hanya membaca status dan menghentikan, dan tugas sengaja ditolak | Akses ke Hermes di server, lalu bukti bahwa setiap panggilannya bisa diukur dan dibatasi biayanya |
-| B2 | Kualitas AI nyata belum diukur | Izin memakai sebagian anggaran US$5 untuk `npm run eval -- --live` |
+| B2 | Kualitas AI nyata baru diukur sekali: 8 dari 8 kasus lulus aturan dengan deepseek/deepseek-v4-flash, 22 Desember 2026 | Penilaian orang atas isi jawaban, model untuk tugas sulit, dan kasus dari pekerjaan nyata |
 | B3 | Integrasi Google, Microsoft, GitHub, Slack, Discord, Telegram, WhatsApp | Aplikasi dan izin OAuth atas nama pemilik |
 | B4 | Tim, paket berbayar, dan pembayaran | Keputusan bisnis, akun multi-pengguna, dan merchant |
 | B5 | iPhone, iPad, dan Apple Watch | Mac, akun Apple Developer, dan perangkat |
@@ -73,7 +73,7 @@ Sumber: Devanira Master Audit 2027–2036. Keadaan: versi 1.1.0, 22 Desember 202
 | 036 | AI dapat memberikan sumber untuk jawaban faktual | P0 | AI tidak punya akses web, jadi tidak mengklaim sumber | Butuh riset web dan anggaran | - | - | NOT EXECUTED | NOT IMPLEMENTED |
 | 037 | AI mampu melakukan web research | P1 | Tidak ada akses web | Butuh API pencarian berbayar atau alat Hermes yang terukur | - | - | NOT EXECUTED | NOT IMPLEMENTED |
 | 038 | Sediakan mode Quick, Smart, dan Deep Research | P1 | Mode Hemat, Otomatis, dan Ahli | Deep Research menunggu butir 37 | Butir 37 | npm test | PASSED | PARTIALLY IMPLEMENTED |
-| 039 | AI harus mengakui jika tidak mengetahui suatu informasi | P0 | Instruksi meminta AI mengakui ketidaktahuan; ada kasus evaluasi | Belum diuji dengan model nyata karena berbiaya | - | npm run eval (fixture) | PASSED | PARTIALLY IMPLEMENTED |
+| 039 | AI harus mengakui jika tidak mengetahui suatu informasi | P0 | Instruksi meminta AI mengakui ketidaktahuan; ada kasus evaluasi | Baru satu kasus diuji dengan model nyata | - | npm run eval (fixture) | PASSED | PARTIALLY IMPLEMENTED |
 | 040 | AI dapat mempelajari gaya komunikasi melalui personalisasi | P1 | Profil bisnis berisi nada bicara; jawaban yang dinilai baik menjadi contoh | Belum ada gaya per pengguna | - | npm run test:agent | PASSED | PARTIALLY IMPLEMENTED |
 | 041 | Agent menyusun rencana berdasarkan tujuan pengguna | P0 | Agen menjalankan satu alat yang dipilih pengguna | Hermes: lihat blocker B1 | - | - | NOT EXECUTED | NOT IMPLEMENTED |
 | 042 | Agent menggunakan tools sesuai kebutuhan pekerjaan | P0 | Pemilih alat berdasarkan aturan | Pemilihan alat oleh AI menunggu Hermes | - | npm test | PASSED | PARTIALLY IMPLEMENTED |
@@ -130,7 +130,7 @@ Sumber: Devanira Master Audit 2027–2036. Keadaan: versi 1.1.0, 22 Desember 202
 | 093 | Sediakan penghapusan akun dan data sesuai kebijakan retensi | P0 | Hapus tugas, hapus seluruh ruang kerja, dan retensi otomatis | Cadangan lama harus dihapus pengelola | - | npm test, npm run test:agent | PASSED | IMPLEMENTED |
 | 094 | Sediakan pengaturan penggunaan data untuk training AI | P0 | Kebijakan privasi menyatakan data tidak dipakai melatih model oleh Devanira | Kebijakan Kilatin dan penyedia model belum dikonfirmasi | - | - | NOT EXECUTED | PARTIALLY IMPLEMENTED |
 | 095 | Simpan API key dengan secret management yang aman | P0 | Kunci tidak ada di repo, unduhan, log, atau browser | Kunci Kilatin tersimpan polos di database | - | npm run test:http, npm run test:agent | PASSED | PARTIALLY IMPLEMENTED |
-| 096 | Terapkan proteksi prompt injection | P0 | Lampiran ditandai sebagai data; AI tidak punya alat yang bisa disalahgunakan | Belum diuji dengan serangan ke model nyata | - | npm run eval (fixture) | PASSED | PARTIALLY IMPLEMENTED |
+| 096 | Terapkan proteksi prompt injection | P0 | Lampiran ditandai sebagai data; AI tidak punya alat yang bisa disalahgunakan | Baru satu serangan diuji ke model nyata | - | npm run eval (fixture) | PASSED | PARTIALLY IMPLEMENTED |
 | 097 | Terapkan isolasi data antar-workspace | P0 | Semua query dibatasi per pemilik dan diuji silang | Hanya ada satu ruang kerja per server | - | npm test | PASSED | PARTIALLY IMPLEMENTED |
 | 098 | Sediakan login history dan pengelolaan sesi perangkat | P1 | Daftar perangkat, keluarkan satu atau semua, dan riwayat masuk | - | - | npm test, npm run test:agent | PASSED | IMPLEMENTED |
 | 099 | Buat Privacy Policy dan Terms of Service | P0 | Halaman /privacy dan /terms | Perlu ditinjau ahli hukum | - | npm run test:agent | PASSED | PARTIALLY IMPLEMENTED |
@@ -278,7 +278,7 @@ Sumber: Devanira Master Audit 2027–2036. Keadaan: versi 1.1.0, 22 Desember 202
 | 241 | Terapkan Playwright automation untuk website | P0* | Tiga rangkaian Playwright di gerbang rilis | Hanya Chromium | - | npm run test:agent, npm run e2e, npm run customers | PASSED | IMPLEMENTED |
 | 242 | Terapkan mobile E2E testing pada Android dan iOS | P1* | 9 tes widget Flutter | Butuh emulator atau perangkat; iOS butuh Mac | Pihak luar | flutter test | PASSED | BLOCKED |
 | 243 | Terapkan API contract testing | P0* | OpenAPI dibangun ulang dan dibandingkan | Bentuk respons belum dijelaskan rinci | - | npm run test:http | PASSED | IMPLEMENTED |
-| 244 | Terapkan AI output evaluation, bukan hanya UI testing | P0* | Aturan evaluasi diuji luring | Belum menilai model nyata | - | npm run eval (fixture) | PASSED | PARTIALLY IMPLEMENTED |
+| 244 | Terapkan AI output evaluation, bukan hanya UI testing | P0* | Aturan evaluasi diuji luring | Baru delapan kasus, satu model, satu kali jalan | - | npm run eval (fixture) | PASSED | PARTIALLY IMPLEMENTED |
 | 245 | Lakukan chaos testing pada worker dan provider | P1* | Tes worker mati, provider 503, dan provider diam | Belum ada uji mati paksa di server | - | npm test | PASSED | PARTIALLY IMPLEMENTED |
 | 246 | Lakukan load, stress, spike, dan endurance testing | P1* | Uji beban singkat | Stress, spike, dan endurance belum dilakukan | - | npm run test:load | PASSED | PARTIALLY IMPLEMENTED |
 | 247 | Sediakan staging environment yang terpisah dari production | P1* | Gerbang memakai database sementara | Butuh server atau subdomain staging | Pihak luar | - | BLOCKED | BLOCKED |

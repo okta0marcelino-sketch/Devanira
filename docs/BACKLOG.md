@@ -4,7 +4,7 @@ Dibuat dari [matriks 250 rekomendasi](TRACEABILITY.md). Butir selesai tidak dica
 
 ## Batch berikutnya
 
-1. Ukur kualitas dan biaya AI nyata dengan delapan kasus evaluasi (B2).
+1. Cara mencocokkan biaya yang masih ditahan dari aplikasi. Biaya itu tidak hilang saat bulan berganti, jadi lama-lama menghabiskan batas US$5. Lalu tambah kasus evaluasi dari pekerjaan nyata (B2).
 2. Streaming jawaban, setelah Kilatin terbukti melaporkan pemakaian saat streaming (102).
 3. Enkripsi kunci Kilatin di database dan cadangan di luar server (92, 95, 110).
 4. Memori untuk AI dengan izin per ruang kerja, dan riwayat percakapan (31, 32, 182).
@@ -21,7 +21,7 @@ Dibuat dari [matriks 250 rekomendasi](TRACEABILITY.md). Butir selesai tidak dica
 - **031** AI memahami konteks percakapan yang panjang. Sisa: Belum ada riwayat percakapan panjang atau ringkasan konteks
 - **032** AI mengingat preferensi dengan persetujuan pengguna. Sisa: Memori belum dipakai AI; perlu izin per ruang kerja
 - **033** AI dapat menyelesaikan tugas bertahap. Sisa: Bergantung pada orkestrasi Hermes
-- **039** AI harus mengakui jika tidak mengetahui suatu informasi. Sisa: Belum diuji dengan model nyata karena berbiaya
+- **039** AI harus mengakui jika tidak mengetahui suatu informasi. Sisa: Baru satu kasus diuji dengan model nyata
 - **042** Agent menggunakan tools sesuai kebutuhan pekerjaan. Sisa: Pemilihan alat oleh AI menunggu Hermes
 - **047** Gunakan approval sebelum tindakan sensitif. Sisa: Mesin approval umum menunggu alat yang mengubah data luar
 - **054** AI dapat membaca dan membuat PDF. Sisa: Pindaian (OCR) dan aksara Arab, Thai, India di PDF belum didukung
@@ -30,7 +30,7 @@ Dibuat dari [matriks 250 rekomendasi](TRACEABILITY.md). Butir selesai tidak dica
 - **092** Enkripsi data saat dikirim dan disimpan. Sisa: Database dan cadangan belum dienkripsi saat disimpan
 - **094** Sediakan pengaturan penggunaan data untuk training AI. Sisa: Kebijakan Kilatin dan penyedia model belum dikonfirmasi
 - **095** Simpan API key dengan secret management yang aman. Sisa: Kunci Kilatin tersimpan polos di database
-- **096** Terapkan proteksi prompt injection. Sisa: Belum diuji dengan serangan ke model nyata
+- **096** Terapkan proteksi prompt injection. Sisa: Baru satu serangan diuji ke model nyata
 - **097** Terapkan isolasi data antar-workspace. Sisa: Hanya ada satu ruang kerja per server
 - **099** Buat Privacy Policy dan Terms of Service. Sisa: Perlu ditinjau ahli hukum
 - **100** Lakukan security testing, dependency scanning, dan penetration testing berkala. Sisa: Penetration test independen belum dilakukan
@@ -47,7 +47,7 @@ Dibuat dari [matriks 250 rekomendasi](TRACEABILITY.md). Butir selesai tidak dica
 - **214** Terapkan mitigasi direct dan indirect prompt injection. Sisa: Lihat butir 96
 - **215** Agent tidak boleh mengirim data sensitif tanpa izin. Sisa: Belum ada penyaring data sensitif di teks permintaan
 - **221** Hitung biaya aktual setiap task sampai selesai. Sisa: Biaya server per tugas belum dihitung
-- **244** Terapkan AI output evaluation, bukan hanya UI testing. Sisa: Belum menilai model nyata
+- **244** Terapkan AI output evaluation, bukan hanya UI testing. Sisa: Baru delapan kasus, satu model, satu kali jalan
 - **250** Jangan merilis fitur yang memiliki critical bug atau risiko kebocoran data. Sisa: Penetration test independen belum ada
 
 ## P0 · NOT IMPLEMENTED

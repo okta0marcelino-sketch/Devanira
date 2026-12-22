@@ -1,3 +1,14 @@
+# Live AI evaluation · 22 December 2026
+
+The owner ran `ops/eval.sh jalankan` on the production server at release d496d7b. Source: the owner's screenshot of the console.
+
+- Model: `deepseek/deepseek-v4-flash`. No model for hard tasks or backup was set.
+- **8 of 8 cases passed the automatic rules**, in one run: late order, unknown shipping cost, soft selling, invoice, code fix, injected instruction, unknown fact, and safe IT steps.
+- US$0.0503 was reserved for eight calls. All eight stayed on hold, so the real charge is not known from this run.
+- The archive was on, so excerpts may have been part of the requests.
+
+The rules catch known mistakes. Nobody has yet judged the text of these answers, and one run does not show how often the model would fail.
+
 # Results for 1.1.0 · 22 December 2026
 
 Measured on the Linux build machine with Chromium, not on the production server. AI replies were simulated; no Kilatin model was called and no money was spent.

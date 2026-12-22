@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Real AI evaluation on the server with `ops/eval.sh`. It now counts toward the workspace limits; before, it used a separate budget.
+
 ## 1.1.0 · 22 December 2026
 
 First batch of the Master Audit 2027–2036. Status of all 250 recommendations: [docs/TRACEABILITY.md](docs/TRACEABILITY.md).

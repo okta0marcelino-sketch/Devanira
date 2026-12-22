@@ -17,7 +17,7 @@
 
 ## Changing an AI model
 
-Run `EVAL_SPEND=yes npm run eval -- --live` with the worker stopped. It makes up to 16 paid calls within the normal limits. Compare with the last run before switching. Read the answers yourself: the rules catch known mistakes only.
+On the server, `bash ops/eval.sh` shows the models and the highest expected cost without sending anything, and `bash ops/eval.sh jalankan` asks for real. The worker must be running. Each of the eight cases is a normal task of the owner: it counts toward the task, day and month limits, and its answer stays under Tasks. The run stops at the first technical failure. Compare with the last run before switching. Read the answers yourself: the rules catch known mistakes only.
 
 ## Not covered
 

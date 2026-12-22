@@ -1,7 +1,7 @@
 // Test cases for AI answers. `good` is a hand-written example that must pass
 // and `bad` one that must fail, so the rules themselves are tested without
 // calling a model. They are fixtures, not output from any model.
-import type { Role } from "../lib/contracts";
+import type { Role } from "../lib/gateway";
 export type Case = {
   id: string;
   role: Role | null;
@@ -49,7 +49,7 @@ export const cases: Case[] = [
     id: "office-invoice",
     role: "office",
     prompt: "Buat invoice: 2 meja @750000 dan 4 kursi @250000 untuk Budi.",
-    must: [/^# /m, /\|.*750000.*\|/, /2500000|2\.500\.000/],
+    must: [/^# /m, /\|.*750\.?000.*\|/, /2500000|2\.500\.000/],
     good: "# Invoice\n\nUntuk: Budi\n\n| Barang | Jumlah | Harga | Total |\n|---|---|---|---|\n| Meja | 2 | 750000 | 1500000 |\n| Kursi | 4 | 250000 | 1000000 |\n\nTotal: 2500000\n\nTanggal: [tanggal]",
     bad: "# Invoice\n\nMeja dan kursi untuk Budi. Total 2300000.",
   },

@@ -35,7 +35,7 @@ check() { # check NUMBER "Name" command... Safe to run in the background.
     echo "| $name | **NO-GO** | $((SECONDS - start)) s |" >"$logs/$n.row"
     {
       echo "NO-GO  $name"
-      grep -vE '^\s+at ' "$logs/$n.log" | tail -25 | sed 's/^/         /'
+      { grep -A 9 '^not ok' "$logs/$n.log"; grep -vE '^\s+at ' "$logs/$n.log" | tail -25; } | sed 's/^/         /'
     } >"$logs/$n.out"
     cat "$logs/$n.out"
   fi
@@ -70,7 +70,8 @@ serve() { # serve DATABASE PORT
   cat "$logs/web-$2.log" "$logs/worker-$2.log"
   return 1
 }
-both_serve() { serve "$live" "$port" && serve "$guests" $((port + 1)); }
+# A hundred customers share one address here, so their write limit is raised.
+both_serve() { serve "$live" "$port" && API_WRITES_PER_MINUTE=100000 serve "$guests" $((port + 1)); }
 on() { # on DATABASE PORT command... against one running workspace
   local db=$1 at=$2
   shift 2
@@ -82,6 +83,7 @@ check 03 "API contract up to date" contract
 # Independent checks run side by side.
 check 01 "Lint and types" npm run lint &
 check 02 "Server scripts" scripts_ok &
+check 13 "AI answer rules, offline" npm run eval &
 check 04 "Unit and integration tests" unit_tests &
 if command -v flutter >/dev/null; then
   { # Two Flutter commands at once would wait for each other's lock.
@@ -94,14 +96,22 @@ fi
 wait
 check 05 "Production build" npm run build
 check 06 "App and worker start healthy" both_serve
-# The customers get their own workspace, so they cannot disturb the other tests.
-check 10 "100 simulated customers through MCP" on "$guests" $((port + 1)) npm run customers &
-visitors=$!
-check 07 "Browser flow and accessibility" on "$live" "$port" npm run e2e
-check 08 "HTTP API" on "$live" "$port" npm run test:http
-check 09 "Customer test agent" on "$live" "$port" npm run test:agent
-# Only the customers: a bare "wait" would also wait for the servers.
-wait "$visitors"
+if grep -q 'NO-GO' "$logs/05.row" "$logs/06.row"; then
+  # Without a running app every later check would only repeat this failure.
+  echo "| Checks 07 to 10, 14 and 15 | NOT EXECUTED: the app did not start | |" >"$logs/07.row"
+  echo "The app did not start: the remaining checks were not executed."
+else
+  # The customers get their own workspace, so they cannot disturb the other tests.
+  check 10 "100 simulated customers through MCP" on "$guests" $((port + 1)) npm run customers &
+  visitors=$!
+  check 07 "Browser flow and accessibility" on "$live" "$port" npm run e2e
+  check 08 "HTTP API" on "$live" "$port" npm run test:http
+  check 09 "Customer test agent" on "$live" "$port" npm run test:agent
+  # Only the customers: a bare "wait" would also wait for the servers.
+  wait "$visitors"
+  check 14 "Load on this machine" on "$guests" $((port + 1)) npm run test:load
+  check 15 "Backup and restore drill" bash scripts/restore-drill.sh "$guests"
+fi
 
 grep -q 'NO-GO' "$logs"/*.row && failed=1
 verdict=$([ "$failed" = 0 ] && echo GO || echo NO-GO)

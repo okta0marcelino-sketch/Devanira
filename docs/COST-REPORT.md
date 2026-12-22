@@ -49,3 +49,13 @@ The owner can also configure the gateway on the website under Settings › AI Ki
 - **The key:** stored in PostgreSQL (`runtime` row `gateway-config`) and never returned to the browser. Only its last four characters are shown. Leaving the field empty keeps the saved key.
 - **Worker:** it reads this row before every model call and publishes its status every 30 seconds.
 - **Precedence:** if `KILATIN_API_KEY` or `KILATIN_ENABLED` is set in the worker environment, the environment wins and the form is ignored.
+
+## Policy · 1.1.0
+
+- **Development spend so far: US$0.** No request was sent to a Kilatin model. Tests use a fake server.
+- **Limits:** per task (default US$0.25), per day (owner's choice), and US$5 per month. The day limit counts reservations made since 00:00 UTC (07:00 WIB).
+- **Routing:** a request is "hard" in Expert mode, over 1,500 characters, with an attachment over 6,000, for the Developer, or when it asks for analysis and similar work. Hard requests use the second model if one is chosen.
+- **Backup:** at most one extra attempt, after a server error, timeout, 404, 408 or 429. The failed attempt keeps its full hold, because it may still be billed. Budget for two attempts.
+- **Rest:** three failures in a row pause a model for five minutes.
+- **Estimate:** the composer shows the most a request can cost. The real charge is usually lower.
+- Image and video models stay closed. Never sell unlimited use.

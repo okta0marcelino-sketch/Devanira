@@ -214,6 +214,154 @@ await journey("All data downloads as one file without secrets", async () => {
   must(JSON.parse(text).tasks.length > 0, "Tasks are missing");
   must(!/sk-kilat-|p256dh/.test(text), "A secret was exported");
 });
+await journey(
+  "Search everywhere opens a result with the keyboard",
+  async () => {
+    await p.goto(base + "/#home");
+    await p.locator(".composer").waitFor();
+    await p.keyboard.press("Control+k");
+    const box = p.locator(".palette input");
+    await box.fill("undang tamu");
+    await p
+      .locator(".palette [role=option] small", { hasText: /^Tugas$/ })
+      .first()
+      .waitFor();
+    await p.keyboard.press("Enter");
+    await p.locator(".detail h1", { hasText: /undang tamu/i }).waitFor();
+  },
+);
+await journey(
+  "A Word file is read on the device and exported again",
+  async () => {
+    const { convert } = await import("../lib/documents");
+    const file = await convert(
+      {
+        name: "menu.md",
+        mime: "text/markdown",
+        body: Buffer.from("Nasi kuning\n\nAyam bakar"),
+      },
+      "docx",
+    );
+    await p.goto(base + "/#home");
+    await p.locator(".composer input[type=file]").setInputFiles({
+      name: file.name,
+      mimeType: file.mime,
+      buffer: file.body,
+    });
+    await p.locator(".composer .chip", { hasText: "menu.docx" }).waitFor();
+    await p.locator(".composer textarea").fill("Checklist: dari lampiran");
+    await p.locator(".composer .send").click();
+    await p.locator(".detail > .status.completed").waitFor();
+    await p.locator(".detail .markdown", { hasText: "Ayam bakar" }).waitFor();
+    for (const [name, ext] of [
+      ["Word", "docx"],
+      ["PDF", "pdf"],
+      ["PowerPoint", "pptx"],
+    ]) {
+      const saved = p.waitForEvent("download");
+      await p.getByRole("button", { name, exact: true }).click();
+      must((await saved).suggestedFilename().endsWith("." + ext), name);
+    }
+  },
+);
+await journey(
+  "A memory can be corrected, deleted and brought back",
+  async () => {
+    await p.goto(base + "/#settings");
+    const form = p.locator("form", { has: p.locator("input[name=note]") });
+    await form.locator("input[name=note]").fill("Tutup hari Senin");
+    await form.locator("button.primary").click();
+    const row = p.locator(".row", { hasText: "Tutup hari Senin" });
+    await row.getByRole("button", { name: "Ubah" }).click();
+    await p.locator("input[name=note]").last().fill("Tutup hari Selasa");
+    await p.getByRole("button", { name: "Simpan", exact: true }).last().click();
+    const changed = p.locator(".row", { hasText: "Tutup hari Selasa" });
+    await changed.waitFor();
+    p.once("dialog", (d) => d.accept());
+    await changed.getByRole("button", { name: "Hapus" }).click();
+    await changed.waitFor({ state: "detached" });
+    await p.getByRole("button", { name: "Batalkan" }).click();
+    await changed.waitFor();
+  },
+);
+await journey("A finished task can be deleted with its files", async () => {
+  await newTask(p, "Checklist: hapus saya");
+  const id = new URL(p.url()).hash.split("/")[1];
+  p.once("dialog", (d) => d.accept());
+  await p.getByRole("button", { name: "Hapus tugas dan hasilnya" }).click();
+  await p.locator(".detail").waitFor({ state: "detached" });
+  const r = await p.request.get(base + "/api/v1/tasks/" + id);
+  must(r.status() === 404, "The task is still there");
+});
+await journey("Two-step verification turns on and off", async () => {
+  await p.goto(base + "/#settings");
+  await p.getByRole("button", { name: "Siapkan" }).click();
+  await p.locator("img.qr").waitFor();
+  const secret = (await p.locator("form code").first().innerText()).replace(
+    /\s/g,
+    "",
+  );
+  const { totp } = await import("../lib/auth");
+  const bits = [...secret]
+    .map((c) =>
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+        .indexOf(c)
+        .toString(2)
+        .padStart(5, "0"),
+    )
+    .join("");
+  const raw = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  await p
+    .locator("input[name=code]")
+    .fill(totp(raw, Math.floor(Date.now() / 30000)));
+  await p.getByRole("button", { name: "Aktifkan", exact: true }).click();
+  const codes = (await p.locator("pre.codes").innerText()).split("\n");
+  must(codes.length === 8, "Expected eight recovery codes");
+  await p.getByRole("button", { name: "Sudah saya simpan" }).click();
+  await p.getByText("Matikan verifikasi dua langkah").first().click();
+  await p.locator("input[name=code]").fill(codes[0]);
+  await p.locator("details form button", { hasText: "Matikan" }).click();
+  await p.getByText("Verifikasi dua langkah belum aktif.").waitFor();
+});
+await journey(
+  "Simple view hides the building pages and keeps them reachable",
+  async () => {
+    const q = await open({ ...phone, width: 1280 }, "simple view");
+    await q.goto(base + "/#settings");
+    await q.locator("select[name=view]").selectOption("simple");
+    must(
+      (await q.locator("aside nav button").count()) === 5,
+      "Expected five pages",
+    );
+    await q.goto(base + "/#projects");
+    await q.locator(".content h1", { hasText: "Proyek" }).waitFor();
+    await q.context().close();
+  },
+);
+await journey("The public pages and sign-in page are accessible", async () => {
+  const q = await open(phone, "public pages");
+  await q.route("**/api/v1/workspace", (r) =>
+    r.fulfill({ status: 401, contentType: "application/json", body: "{}" }),
+  );
+  for (const path of ["/", "/privacy", "/terms", "/changelog", "/status"]) {
+    await q.goto(base + path);
+    await q.locator(path === "/" ? "input[name=key]" : "article h1").waitFor();
+    const { violations } = await new AxeBuilder({ page: q })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+      .analyze();
+    must(
+      !violations.length,
+      path + " " + violations.map((v) => v.id + " " + v.nodes[0].target).join(),
+    );
+    must(
+      await q.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+      path + " scrolls sideways",
+    );
+  }
+  await q.context().close();
+});
 await journey("Health reports the database and worker", async () => {
   const h = await (await p.request.get(base + "/api/v1/health")).json();
   must(h.ok && h.db && h.worker, "Unhealthy: " + JSON.stringify(h));

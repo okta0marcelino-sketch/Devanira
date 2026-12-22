@@ -1,3 +1,44 @@
+# Results for 1.1.0 · 22 December 2026
+
+Measured on the Linux build machine with Chromium, not on the production server. AI replies were simulated; no Kilatin model was called and no money was spent.
+
+| Check | Result | Time |
+|---|---|---|
+| Lint and types | GO | 8 s |
+| Server scripts | GO | 0 s |
+| API contract up to date | GO | 0 s |
+| Unit and integration tests | GO | 6 s |
+| Production build | GO | 12 s |
+| App and worker start healthy | GO | 2 s |
+| Browser flow and accessibility | GO | 25 s |
+| HTTP API | GO | 4 s |
+| Customer test agent | GO | 34 s |
+| 100 simulated customers through MCP | GO | 22 s |
+| Flutter analyze | GO | 5 s |
+| Flutter tests | GO | 6 s |
+| AI answer rules, offline | GO | 1 s |
+| Load on this machine | GO | 2 s |
+| Backup and restore drill | GO | 1 s |
+
+**First runs failed and were fixed:** PDF export worked in tests but not in the production build, page titles were doubled, small text on the recap card had too little contrast, and the generated Flutter routes lacked sign-in. The generator now stops when a route is missing.
+
+**Upgrade:** a database created by 1.0.0 kept its tasks after the upgrade, and 1.0.0 code still ran on the upgraded database.
+
+**Speed** (390 px, 1.6 Mbps, 150 ms delay, processor slowed 4 times, one laboratory run after another): LCP 2.3 s, CLS below 0.001 (0.24 before the fix), 256 KB transferred. INP and field data were not measured.
+
+**Load:**
+
+- Workspace: 600 requests, 30 at once, 473/s, p50 62 ms, p95 93 ms, failed 0
+- Search: 300 requests, 20 at once, 713/s, p50 28 ms, p95 36 ms, failed 0
+- New tasks: 80 requests, 20 at once, 361/s, p50 50 ms, p95 79 ms, failed 0
+- PASS every accepted task finished
+
+**Rate limit:** 260 rapid writes gave 240 normal replies and 20 replies with 429.
+
+**Not executed:** physical devices, Safari, Firefox, screen readers, real AI answers, push delivery, endurance and spike tests, penetration test, staging and production deployment. GitHub Actions is blocked by the account's billing state.
+
+Screenshots: [home](evidence/home-before-after.webp), [office](evidence/office-before-after.webp), [settings](evidence/settings-before-after.webp), [sign-in](evidence/lock-before-after.webp), [search](evidence/search.webp). Top is 1.0.0, bottom is 1.1.0.
+
 # Evaluation results · 20–21 Dec 2026
 
 These are observations on the Linux build host. They are not release certification or measurements of the Contabo VPS. Exact commands for reproduction are in [deployment](DEPLOYMENT.md).

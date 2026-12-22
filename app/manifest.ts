@@ -8,8 +8,8 @@ export default function manifest() {
     display: "standalone" as const,
     start_url: "/",
     scope: "/",
-    theme_color: "#103D32",
-    background_color: "#F8F5ED",
+    theme_color: "#194638",
+    background_color: "#F7F6F2",
     icons: [
       ...[192, 512].map((size) => ({
         src: "/icon-" + size + ".png",

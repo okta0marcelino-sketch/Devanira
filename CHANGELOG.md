@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Match reserved AI cost with the Kilatin bill on the Usage page. Reserved cost no longer uses the limit forever.
 - Real AI evaluation on the server with `ops/eval.sh`. It now counts toward the workspace limits; before, it used a separate budget.
 
 ## 1.1.0 · 22 December 2026

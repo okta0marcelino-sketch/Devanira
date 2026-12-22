@@ -4,6 +4,7 @@
 //
 // Run against a DISPOSABLE local workspace with the worker running:
 //   BASE_URL=http://127.0.0.1:3111 CHROMIUM=/usr/bin/chromium npm run test:agent
+import { migrate } from "../lib/db";
 import { chromium, type Page } from "playwright-core";
 import { AxeBuilder } from "@axe-core/playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -106,6 +107,32 @@ await journey("A website result shows without running scripts", async () => {
     "Preview is not sandboxed",
   );
 });
+// Needs the database behind the site, to hold a cost without calling a model.
+if (process.env.PGDATABASE)
+  await journey("Reserved AI cost can be matched with the bill", async () => {
+    const sql = await migrate();
+    await sql`insert into ledger(owner,task,call,month,sku,reserved,created)
+      select 'owner',id,gen_random_uuid(),date_trunc('month',now())::date,'demo/model',6300,now()-interval '1 hour'
+      from tasks where owner='owner' and state='completed' limit 2`;
+    await sql.end();
+    await p.goto(base + "/#usage");
+    await p.reload();
+    await p.getByRole("button", { name: "Cocokkan 2 permintaan" }).click();
+    if (process.env.HOLDS_SHOT)
+      await p.screenshot({ path: process.env.HOLDS_SHOT, fullPage: true });
+    await p.locator("[name=billed]").fill("9");
+    await p.getByRole("button", { name: "Catat biaya" }).click();
+    await p.getByRole("alert").filter({ hasText: "lebih besar" }).waitFor();
+    p.once("dialog", (d) => void d.accept());
+    await p.locator("[name=billed]").fill("0,005");
+    await p.getByRole("button", { name: "Catat biaya" }).click();
+    await p.getByText("Biaya sudah dicatat.").waitFor();
+    const usage = await (await p.request.get(base + "/api/v1/usage")).json();
+    must(
+      usage.spent === 5000 && usage.held === 0,
+      "Unexpected usage " + JSON.stringify(usage),
+    );
+  });
 await journey("The weekly recap card renders and can be shared", async () => {
   await p.goto(base + "/#home");
   await p.locator(".today .recap").click();

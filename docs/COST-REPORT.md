@@ -59,3 +59,4 @@ The owner can also configure the gateway on the website under Settings › AI Ki
 - **Rest:** three failures in a row pause a model for five minutes.
 - **Estimate:** the composer shows the most a request can cost. The real charge is usually lower.
 - Image and video models stay closed. Never sell unlimited use.
+- **Holds:** a hold never expires. The owner closes it on the Usage page by entering what Kilatin charged for the chosen calls. The total is spread over them, cannot exceed what was reserved, counts in the current month and is written to the activity log. It cannot be undone.

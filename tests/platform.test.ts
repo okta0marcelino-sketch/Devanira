@@ -10,6 +10,8 @@ import { work } from "../lib/runtime";
 import { reserve, settle, usage } from "../lib/budget";
 import { complexity, estimate, resting } from "../lib/gateway";
 import { convert, parse } from "../lib/documents";
+import { holds, reconcile, spread } from "../lib/holds";
+import { amount } from "../app/holds";
 import { review } from "../lib/review";
 import {
   applyRetention,
@@ -367,4 +369,71 @@ test("a live evaluation runs as the owner's own tasks, within the owner's limits
     await worker;
     await sql`delete from runtime where name like 'model-health:%'`;
   }
+});
+
+test("reserved cost is matched with the bill exactly once and never above the hold", async () => {
+  const me = randomUUID(),
+    registry = new Map([["m", { ...price, tools: 0, media: 0, flat: 0 }]]);
+  const calls: string[] = [];
+  for (const input of [3000, 5000, 7001]) {
+    const task = await create(me, { requestId: randomUUID(), prompt: "x" });
+    const call = randomUUID();
+    await reserve(
+      me,
+      task,
+      call,
+      "m",
+      { input, output: 0, tools: 0, media: 0 },
+      1000000,
+      registry,
+    );
+    calls.push(call);
+  }
+  // A call that may still be running is not offered and cannot be closed.
+  assert.deepEqual((await holds(me)).calls.length, 0);
+  assert.equal((await holds(me)).count, 3);
+  await assert.rejects(reconcile(me, { calls, total: 1 }), /changed/);
+  await sql`update ledger set created=now()-interval '1 hour', month='2020-01-01' where owner=${me}`;
+  assert.equal((await holds(me)).calls.length, 3);
+  await assert.rejects(reconcile(me, { calls, total: 15002 }), /More than/);
+  await assert.rejects(
+    reconcile(randomUUID(), { calls, total: 1 }),
+    /changed/,
+    "Another owner's holds stay closed",
+  );
+  await assert.rejects(reconcile(me, { calls, total: -1 }));
+  assert.equal((await usage(me)).held, 15001);
+  // Two devices at once: one wins, the other is told the list changed.
+  const two = [calls[0], calls[1]];
+  const both = await Promise.allSettled([
+    reconcile(me, { calls: two, total: 1000 }),
+    reconcile(me, { calls: two, total: 10 }),
+  ]);
+  assert.equal(both.filter((r) => r.status === "fulfilled").length, 1);
+  await sql`update ledger set actual=null, settled_month=null where owner=${me}`;
+  assert.deepEqual(await reconcile(me, { calls: two, total: 1000 }), {
+    matched: 2,
+    spent: 1000,
+    released: 7000,
+  });
+  // An old hold counts in the month it was matched.
+  const after = await usage(me);
+  assert.deepEqual([after.spent, after.held], [1000, 7001]);
+  const total = (a: number[]) => a.reduce((x, y) => x + y, 0);
+  for (const [held, sum] of [
+    [[1, 1, 1], 2],
+    [[3, 5, 7], 14],
+    [[6300, 5800, 6400], 777],
+    [[5, 5], 10],
+    [[5, 5], 0],
+  ] as [number[], number][]) {
+    const parts = spread(held, sum);
+    assert.equal(total(parts), sum);
+    assert.ok(parts.every((v, i) => v >= 0 && v <= held[i]));
+  }
+  assert.equal(amount("Rp 1.250,50", true), 1250.5);
+  assert.equal(amount("1250", true), 1250);
+  assert.ok(Number.isNaN(amount("12.50", true)));
+  assert.equal(amount("0,05", false), 0.05);
+  assert.ok(Number.isNaN(amount("", false)));
 });

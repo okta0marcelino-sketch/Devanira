@@ -544,6 +544,45 @@ export const labels = {
   monthly: ["Monthly inference budget", "Anggaran inferensi bulanan"],
   spent: ["Spent", "Terpakai"],
   held: ["Reserved", "Dicadangkan"],
+  holdsTitle: ["Match reserved cost", "Cocokkan biaya yang dicadangkan"],
+  holdsAbout: [
+    "Reserved cost is the most a request could have cost. It keeps using your limit, also next month, until you enter what Kilatin really charged.",
+    "Biaya yang dicadangkan adalah biaya tertinggi yang mungkin. Jumlah ini terus memakai batas Anda, juga bulan depan, sampai Anda mengisi tagihan Kilatin yang sebenarnya.",
+  ],
+  holdsOpen: ["Match {n} requests", "Cocokkan {n} permintaan"],
+  holdsWait: [
+    "The newest requests can be matched in about two minutes.",
+    "Permintaan terbaru bisa dicocokkan sekitar dua menit lagi.",
+  ],
+  holdsPick: [
+    "Requests covered by the bill",
+    "Permintaan yang termasuk dalam tagihan",
+  ],
+  holdsErased: ["Deleted task", "Tugas yang sudah dihapus"],
+  holdsSum: ["{n} selected, {sum} reserved", "{n} dipilih, {sum} dicadangkan"],
+  holdsAmount: [
+    "What Kilatin charged for these requests together",
+    "Total tagihan Kilatin untuk semua permintaan ini",
+  ],
+  holdsCurrency: ["Currency", "Mata uang"],
+  holdsSave: ["Record the cost", "Catat biaya"],
+  holdsAsk: [
+    "Record {total} as the real cost of {n} requests and free {free}? Check the amount in your Kilatin dashboard first. This cannot be undone.",
+    "Catat {total} sebagai biaya sebenarnya untuk {n} permintaan dan bebaskan {free}? Pastikan jumlahnya sesuai dashboard Kilatin. Ini tidak bisa dibatalkan.",
+  ],
+  holdsDone: ["Cost recorded.", "Biaya sudah dicatat."],
+  holdsAmountBad: [
+    "Enter an amount, for example 0.05 or 1250.",
+    "Isi jumlahnya, misalnya 1.250 atau 0,05.",
+  ],
+  holdsTooMuch: [
+    "That is more than was reserved. Nothing was recorded. Check the amount and the selected requests. If the bill really is higher, turn AI off and compare the prices in Settings.",
+    "Jumlah ini lebih besar dari yang dicadangkan. Belum ada yang dicatat. Periksa jumlah dan permintaan yang dipilih. Kalau tagihannya memang lebih besar, matikan AI lalu bandingkan harganya di Pengaturan.",
+  ],
+  holdsChanged: [
+    "The list has changed. Nothing was recorded. Check it and try again.",
+    "Daftarnya sudah berubah. Belum ada yang dicatat. Periksa lalu coba lagi.",
+  ],
   left: ["Available", "Tersedia"],
   cost: ["Cost", "Biaya"],
   budgetUsed: [

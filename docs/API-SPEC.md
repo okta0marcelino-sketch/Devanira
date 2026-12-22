@@ -22,6 +22,7 @@ Use the [OpenAPI contract](openapi.json). Regenerate it and mobile route constan
 | DELETE | /tasks/{id} | Erase a finished task and its files |
 | POST | /memory/{id} | Correct a note using its version |
 | POST | /gateway/estimate | Highest possible cost. Sends nothing |
+| GET, POST | /usage/holds | Reserved calls older than two minutes, and matching them with one billed total in micro-USD. 409 when the list changed, 422 above the reservation |
 | GET, POST | /feedback | Problems and ideas kept in the workspace |
 | GET | /artifacts/{id}?as=docx, pdf, pptx, xlsx | Converted copy |
 

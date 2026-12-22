@@ -4,7 +4,7 @@ Dibuat dari [matriks 250 rekomendasi](TRACEABILITY.md). Butir selesai tidak dica
 
 ## Batch berikutnya
 
-1. Cara mencocokkan biaya yang masih ditahan dari aplikasi. Biaya itu tidak hilang saat bulan berganti, jadi lama-lama menghabiskan batas US$5. Lalu tambah kasus evaluasi dari pekerjaan nyata (B2).
+1. Tambah kasus evaluasi dari pekerjaan nyata (B2).
 2. Streaming jawaban, setelah Kilatin terbukti melaporkan pemakaian saat streaming (102).
 3. Enkripsi kunci Kilatin di database dan cadangan di luar server (92, 95, 110).
 4. Memori untuk AI dengan izin per ruang kerja, dan riwayat percakapan (31, 32, 182).

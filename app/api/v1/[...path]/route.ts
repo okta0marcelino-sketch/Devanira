@@ -25,6 +25,7 @@ import { migrate } from "../../../../lib/db";
 import { id, collections } from "../../../../lib/contracts";
 import { create, Problem, snapshot, transition } from "../../../../lib/tasks";
 import { usage } from "../../../../lib/budget";
+import { holds, reconcile } from "../../../../lib/holds";
 import { saveProfile } from "../../../../lib/agents";
 import {
   catalog,
@@ -183,6 +184,10 @@ async function route(
       }
       if (!key && req.method === "DELETE")
         return json(await clearArchive(owner));
+    }
+    if (resource === "usage" && key === "holds") {
+      if (get) return json(await holds(owner));
+      if (post) return json(await reconcile(owner, await body(req)));
     }
     if (resource === "gateway") {
       if (get && !key)

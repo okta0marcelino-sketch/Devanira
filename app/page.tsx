@@ -63,6 +63,7 @@ import { labels, examples } from "./strings";
 import { api, signIn, url } from "./api";
 import { Symbol, Wordmark } from "./brand";
 import { Estimate } from "./estimate";
+import { Holds } from "./holds";
 import { ExportButtons } from "./exports";
 import { accepted, extract } from "./extract";
 import { CommandPalette } from "./palette";
@@ -2587,6 +2588,7 @@ export default function Workspace() {
                 {t("budgetUsed")}
               </p>
             )}
+            <Holds t={t} date={date} money={money} changed={refresh} />
             <section className="bystaff">
               <h2>{t("byStaff")}</h2>
               {!data.byStaff.length && <p>{t("byStaffEmpty")}</p>}

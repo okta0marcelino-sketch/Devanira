@@ -12,7 +12,7 @@ export const kinds = [
   "recap",
 ] as const;
 // Office staff. Each role answers through the metered AI gateway with its own brief.
-export const roles = ["it", "cs", "marketing", "qa"] as const;
+export const roles = ["it", "cs", "marketing", "qa", "office", "dev"] as const;
 export const request = z
   .object({
     requestId: id,
@@ -81,6 +81,8 @@ export type Task = {
   role?: (typeof roles)[number] | null;
   source?: string | null;
   pinned?: boolean;
+  // What the owner should check in an AI answer before using it.
+  review?: { kind: "link" | "price" | "contact"; value: string }[] | null;
 };
 export type FileInfo = {
   id: string;
@@ -128,6 +130,9 @@ export type Snapshot = {
     model: string;
     maxOutput: number;
     taskCap: number;
+    smart: string;
+    backup: string;
+    dailyCap: number;
     settlement: "reported" | "hold";
     models: string[];
   };

@@ -55,6 +55,40 @@ export async function migrate() {
  PRIMARY KEY(owner,id), UNIQUE(owner,hash));
  CREATE INDEX IF NOT EXISTS archive_tsv ON archive USING gin(tsv);
  ALTER TABLE tasks ADD COLUMN IF NOT EXISTS source uuid;
+ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS erased boolean NOT NULL DEFAULT false;
+ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS review jsonb;
+ CREATE TABLE IF NOT EXISTS sessions(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner text NOT NULL, hash text NOT NULL UNIQUE, label text NOT NULL,
+ kind text NOT NULL, created timestamptz NOT NULL DEFAULT now(), seen timestamptz NOT NULL DEFAULT now(), expires timestamptz NOT NULL);
+ ALTER TABLE audit ADD COLUMN IF NOT EXISTS seq bigserial;
+ ALTER TABLE audit ADD COLUMN IF NOT EXISTS link bigint;
+ ALTER TABLE audit ADD COLUMN IF NOT EXISTS hash text;
+ CREATE UNIQUE INDEX IF NOT EXISTS audit_link ON audit(link) WHERE link IS NOT NULL;
+ CREATE UNIQUE INDEX IF NOT EXISTS audit_seq ON audit(seq);
+ CREATE INDEX IF NOT EXISTS audit_recent ON audit(owner,action,created);
+ CREATE OR REPLACE FUNCTION audit_line(o text,a text,s uuid,c timestamptz) RETURNS text LANGUAGE sql IMMUTABLE AS
+ $$ select '|'||o||'|'||a||'|'||coalesce(s::text,'')||'|'||extract(epoch from c)::text $$;
+ -- Entries are chained at commit, so the short lock never overlaps other row locks.
+ CREATE OR REPLACE FUNCTION audit_seal() RETURNS trigger LANGUAGE plpgsql AS $$
+ DECLARE last_link bigint; last_hash text;
+ BEGIN
+  PERFORM pg_advisory_xact_lock(410275);
+  SELECT link,hash INTO last_link,last_hash FROM audit WHERE link IS NOT NULL ORDER BY link DESC LIMIT 1;
+  UPDATE audit SET link=coalesce(last_link,0)+1,
+   hash=encode(sha256(convert_to(coalesce(last_hash,'')||audit_line(owner,action,subject,created),'UTF8')),'hex') WHERE seq=NEW.seq;
+  RETURN NULL;
+ END $$;
+ CREATE OR REPLACE FUNCTION audit_locked() RETURNS trigger LANGUAGE plpgsql AS $$
+ BEGIN
+  IF TG_OP='UPDATE' AND OLD.hash IS NULL AND (OLD.owner,OLD.action,OLD.created) IS NOT DISTINCT FROM (NEW.owner,NEW.action,NEW.created) THEN RETURN NEW; END IF;
+  RAISE EXCEPTION 'The activity log is append-only';
+ END $$;
+ DO $$ BEGIN
+  IF NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='audit_chain' AND tgrelid='audit'::regclass) THEN
+   CREATE CONSTRAINT TRIGGER audit_chain AFTER INSERT ON audit DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION audit_seal();
+   CREATE TRIGGER audit_append_only BEFORE UPDATE OR DELETE ON audit FOR EACH ROW EXECUTE FUNCTION audit_locked();
+  END IF;
+ END $$;
  CREATE TABLE IF NOT EXISTS runtime(name text PRIMARY KEY, data jsonb NOT NULL, updated timestamptz NOT NULL DEFAULT now());
  `);
     })

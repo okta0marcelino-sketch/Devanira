@@ -1,6 +1,6 @@
 {
   "name": "devanira",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,8 +8,8 @@
     "build": "next build --webpack",
     "start": "next start",
     "worker": "tsx lib/worker.ts",
-    "test": "tsx --test tests/*.test.ts",
-    "lint": "eslint app lib tests scripts customers && tsc --noEmit",
+    "test": "tsx --test --test-concurrency=1 tests/*.test.ts",
+    "lint": "eslint app lib tests scripts customers evals && tsc --noEmit",
     "e2e": "tsx tests/browser.ts",
     "contract": "tsx scripts/contract.ts",
     "test:http": "tsx tests/http.ts",
@@ -19,25 +19,38 @@
     "push:keys": "tsx scripts/push-keys.ts",
     "test:agent": "tsx tests/agent.ts",
     "release:check": "bash scripts/release-check.sh",
-    "customers": "tsx customers/run.ts"
+    "customers": "tsx customers/run.ts",
+    "test:load": "tsx scripts/load.ts",
+    "eval": "tsx evals/run.ts"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/manrope": "^5.3.2",
-    "@fontsource-variable/source-serif-4": "^5.3.2",
+    "docx": "^9.19.0",
+    "fflate": "^0.8.4",
+    "fontkit": "^3.1.1",
     "lucide-react": "^1.94.0",
     "next": "^16.5.3",
+    "pdfkit": "^0.21.0",
     "postgres": "^4.3.0",
+    "pptxgenjs": "4.0.0",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sharp": "^0.35.6",
     "tsx": "^4.23.16",
+    "unpdf": "^3.1.0",
     "web-push": "^3.6.7",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@types/fontkit": "^2.0.9",
     "@types/node": "^24.19.5",
+    "@types/pdfkit": "^0.17.7",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/web-push": "^3.6.4",
@@ -47,5 +60,8 @@
     "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
     "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "image-size": "^2.0.3"
   }
 }

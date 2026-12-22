@@ -326,18 +326,23 @@ export async function estimate(raw: unknown, profile: string) {
   await loadConfig();
   const s = settings();
   if (!s.open || mode === "economy") return { open: false as const };
-  const [model] = await route(prompt, attachment, role, mode);
+  const [model, backup] = await route(prompt, attachment, role, mode);
   if (!model) return { open: false as const };
   const { input } = compose(prompt, attachment, role, role ? profile : "");
-  return {
-    open: true as const,
-    model,
-    max: charge(s.registry.get(model) as Rate, {
+  const most = (sku: string) =>
+    charge(s.registry.get(sku) as Rate, {
       input,
       output: s.maxOutput,
       tools: 0,
       media: 0,
-    }),
+    });
+  return {
+    open: true as const,
+    model,
+    max: most(model),
+    // Added only when the first model fails and the replacement is tried.
+    backup: backup ?? "",
+    backupMax: backup ? most(backup) : 0,
     taskCap: s.taskCap,
   };
 }

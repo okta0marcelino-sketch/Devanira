@@ -1,4 +1,6 @@
 import { after, test } from "node:test";
+import { cases } from "../evals/cases";
+import { live, plan } from "../evals/live";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { strFromU8, unzipSync } from "fflate";
@@ -312,4 +314,57 @@ test("results export to valid Word, Excel, PowerPoint and PDF files", async () =
   );
   await assert.rejects(convert({ ...file, mime: "image/png" }, "pdf"));
   await assert.rejects(convert(file, "constructor"));
+});
+
+test("a live evaluation runs as the owner's own tasks, within the owner's limits", async (t) => {
+  env(t, {
+    KILATIN_ENABLED: "1",
+    KILATIN_API_KEY: "sk-kilat-" + "t".repeat(16),
+    KILATIN_MODEL: "small",
+    KILATIN_SMART_MODEL: "",
+    KILATIN_BACKUP_MODEL: "spare",
+    KILATIN_SETTLE: "reported",
+    KILATIN_PRICES: JSON.stringify({ small: price, spare: price }),
+  });
+  await sql`delete from runtime where name like 'model-health:%'`;
+  let sent = 0,
+    down = false;
+  t.mock.method(globalThis, "fetch", async (_: string, o: RequestInit) => {
+    sent++;
+    if (down) return Response.json({}, { status: 503 });
+    const { model, messages } = JSON.parse(o.body as string);
+    const c = cases.find((c) => messages[1].content.startsWith(c.prompt))!;
+    return Response.json({
+      model,
+      choices: [
+        { message: { content: c.id === "cs-late-order" ? c.bad : c.good } },
+      ],
+      usage: { prompt_tokens: 10, completion_tokens: 5 },
+    });
+  });
+  const me = randomUUID(),
+    lines: string[] = [];
+  const say = (l: string) => void lines.push(l);
+  assert.equal(await plan(me, say), true);
+  assert.equal(sent, 0, "The plan sends nothing");
+  let on = true;
+  const worker = (async () => {
+    while (on) if (!(await work())) await new Promise((r) => setTimeout(r, 5));
+  })();
+  try {
+    const r = await live(me, say, 20000, 5);
+    assert.deepEqual([r.asked, r.passed, sent], [8, 7, 8], lines.join("\n"));
+    const [{ n }] =
+      await sql`select count(*)::int as n from ledger where owner=${me}`;
+    assert.equal(n, 8);
+    // A provider failure ends the run after one case and its replacement.
+    down = true;
+    const before = sent;
+    assert.equal((await live(me, say, 20000, 5)).asked, 0);
+    assert.equal(sent - before, 2);
+  } finally {
+    on = false;
+    await worker;
+    await sql`delete from runtime where name like 'model-health:%'`;
+  }
 });

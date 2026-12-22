@@ -60,6 +60,15 @@ export async function rate(owner: string, task: string, input: unknown) {
   });
 }
 
+export async function pin(owner: string, task: string, input: unknown) {
+  const { pinned } = z.object({ pinned: z.boolean() }).strict().parse(input);
+  const sql = await migrate();
+  const rows =
+    await sql`update tasks set pinned=${pinned} where owner=${owner} and id=${task} returning id`;
+  if (!rows.length) throw new Problem("Not found", 404);
+  return { pinned };
+}
+
 // Public, unauthenticated, secret-free: for post-deploy smoke tests and uptime checks.
 export async function health() {
   const started = Date.now();

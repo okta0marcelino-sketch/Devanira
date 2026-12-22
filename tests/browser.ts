@@ -14,7 +14,7 @@ try {
     serviceWorkers: "block",
   });
   const page = await context.newPage();
-  page.setDefaultTimeout(180000);
+  page.setDefaultTimeout(30000);
   const errors: string[] = [];
   page.on("pageerror", (e) => {
     errors.push(e.message);
@@ -77,7 +77,7 @@ try {
   );
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.getByRole("button", { name: "Start task" }).click();
-  await page.locator(".content > .status.completed").waitFor();
+  await page.locator(".detail > .status.completed").waitFor();
   // Markdown results render as a checklist, not raw text.
   await page
     .locator(".markdown li.check")
@@ -94,8 +94,8 @@ try {
   await page.getByText("Revise", { exact: true }).click();
   assert.equal(await draft.inputValue(), text);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.locator(".content select").nth(1).selectOption("id");
-  await page.locator(".content select").nth(2).selectOption("rtl");
+  await page.getByLabel("Language").selectOption("id");
+  await page.getByLabel("Arah teks").selectOption("rtl");
   await page.locator("aside nav button").first().click();
   await page.locator("h1").filter({ hasText: "Apa yang" }).waitFor();
   await page.setViewportSize({ width: 390, height: 844 });

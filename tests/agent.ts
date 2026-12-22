@@ -73,7 +73,7 @@ async function newTask(page: Page, prompt: string) {
   await page.goto(base + "/#home");
   await page.locator(".composer textarea").fill(prompt);
   await page.locator(".composer .send").click();
-  await page.locator(".content > .status.completed").waitFor();
+  await page.locator(".detail > .status.completed").waitFor();
 }
 
 // 1. Journeys: what a customer does in the first ten minutes.
@@ -121,8 +121,8 @@ await journey("Staff explain clearly when AI is off", async () => {
     await card.locator("textarea").fill("Tes " + role);
     await card.locator("button.primary").click();
     // The Office page has a status line too: wait for the task's own page.
-    await p.locator(".content > .rolebadge.r-" + role).waitFor();
-    await p.locator(".content > .status.blocked").waitFor();
+    await p.locator(".detail > .rolebadge.r-" + role).waitFor();
+    await p.locator(".detail > .status.blocked").waitFor();
   }
 });
 await journey("Search finds a task and says when nothing matches", async () => {
@@ -130,7 +130,7 @@ await journey("Search finds a task and says when nothing matches", async () => {
   const search = p.locator(".search input");
   await search.fill("undang tamu");
   await p.waitForFunction(
-    () => document.querySelectorAll(".content > button.row").length === 1,
+    () => document.querySelectorAll(".tasklist > button.row").length === 1,
   );
   await search.fill("zzzz");
   await p.getByText("Tidak ada tugas yang cocok.").waitFor();
@@ -221,35 +221,37 @@ await journey("Health reports the database and worker", async () => {
 await p.context().close();
 
 // 2. Sweep: every page on every device.
-for (const d of devices) {
-  const label = `${d.name} ${d.width}px ${d.theme} ${d.language}`;
-  const page = await open(d, label);
-  for (const name of pages) {
-    const where = `${name} · ${label}`;
-    await journey(where, async () => {
-      await page.goto(base + "/#" + name);
-      await page
-        .locator(name === "home" ? ".today" : ".content h1")
-        .first()
-        .waitFor();
-      await page.waitForTimeout(500);
-      const wide = await page.evaluate(
-        () => document.documentElement.scrollWidth - window.innerWidth,
-      );
-      must(wide <= 1, `Scrolls sideways by ${wide}px`);
-      const { violations } = await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-        .analyze();
-      must(
-        !violations.length,
-        violations
-          .map((v) => `${v.id}: ${v.nodes[0].target.join(" ")}`)
-          .join("; "),
-      );
-    });
-  }
-  await page.context().close();
-}
+await Promise.all(
+  devices.map(async (d) => {
+    const label = `${d.name} ${d.width}px ${d.theme} ${d.language}`;
+    const page = await open(d, label);
+    for (const name of pages) {
+      const where = `${name} · ${label}`;
+      await journey(where, async () => {
+        await page.goto(base + "/#" + name);
+        await page
+          .locator(name === "home" ? ".today" : ".content h1")
+          .first()
+          .waitFor();
+        await page.waitForTimeout(500);
+        const wide = await page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        );
+        must(wide <= 1, `Scrolls sideways by ${wide}px`);
+        const { violations } = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+          .analyze();
+        must(
+          !violations.length,
+          violations
+            .map((v) => `${v.id}: ${v.nodes[0].target.join(" ")}`)
+            .join("; "),
+        );
+      });
+    }
+    await page.context().close();
+  }),
+);
 await browser.close();
 
 mkdirSync("reports", { recursive: true });

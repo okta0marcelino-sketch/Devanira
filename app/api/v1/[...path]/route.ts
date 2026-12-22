@@ -17,6 +17,7 @@ import {
   businessProfile,
   exportAll,
   health,
+  pin,
   rate,
   saveBusinessProfile,
 } from "../../../../lib/office";
@@ -177,6 +178,8 @@ async function route(
     if (resource === "tasks") {
       if (post && !key)
         return json({ id: await create(owner, await body(req)) }, 202);
+      if (key && post && action === "pin")
+        return json(await pin(owner, key, await body(req)));
       if (key && post && action === "rate")
         return json(await rate(owner, key, await body(req)));
       if (key && post && action) {
@@ -185,7 +188,7 @@ async function route(
       }
       if (key && get) {
         const [task] =
-          await sql`select id,prompt,kind,project,attachment,role,source,rating,state,detail,mode,created from tasks where owner=${owner} and id=${key}`;
+          await sql`select id,prompt,kind,project,attachment,role,source,rating,pinned,state,detail,mode,created from tasks where owner=${owner} and id=${key}`;
         if (!task) throw new Problem("Not found", 404);
         if (action === "events") {
           let seq = z.coerce

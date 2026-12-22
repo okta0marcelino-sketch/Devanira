@@ -77,6 +77,7 @@ add("get", "export");
 add("get", "profile");
 add("post", "profile", 200, profileInput);
 add("post", "tasks/{id}/rate", 200, z.object({ good: z.boolean() }));
+add("post", "tasks/{id}/pin", 200, z.object({ pinned: z.boolean() }));
 add("get", "archive");
 add("post", "archive", 201, archiveItems);
 add("post", "archive/settings", 200, z.object({ useForAi: z.boolean() }));

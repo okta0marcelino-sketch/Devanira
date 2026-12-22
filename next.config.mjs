@@ -1,4 +1,9 @@
+import { readFileSync } from "node:fs";
+const { version } = JSON.parse(
+  readFileSync(new URL("./package.json", import.meta.url), "utf8"),
+);
 export default {
+  env: { APP_VERSION: version },
   serverExternalPackages: ["postgres", "sharp"],
   experimental: { cpus: 2 },
   devIndicators: false,

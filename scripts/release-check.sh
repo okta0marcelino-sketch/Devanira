@@ -10,37 +10,35 @@ export CHROMIUM=${CHROMIUM:-/usr/bin/chromium}
 port=${RELEASE_PORT:-3199}
 unit=devanira_release_unit_$$
 live=devanira_release_live_$$
+guests=devanira_release_guests_$$
 logs=$(mktemp -d)
 mkdir -p reports
 report=reports/release-report.md
-rows=()
 failed=0
-pids=()
 cleanup() {
   # Each service leads its own process group, so its children stop with it.
-  for p in "${pids[@]}"; do kill -TERM -- "-$p" 2>/dev/null; done
+  while read -r p; do kill -TERM -- "-$p" 2>/dev/null; done < <(cat "$logs/pids" 2>/dev/null)
   sleep 1
   dropdb --if-exists --force "$unit" 2>/dev/null
   dropdb --if-exists --force "$live" 2>/dev/null
+  dropdb --if-exists --force "$guests" 2>/dev/null
 }
 trap cleanup EXIT
 
-check() { # check "Name" command...
-  local name=$1 start=$SECONDS log="$logs/${#rows[@]}.log"
-  shift
-  if "$@" >"$log" 2>&1; then
-    rows+=("| $name | GO | $((SECONDS - start)) s |")
+check() { # check NUMBER "Name" command... Safe to run in the background.
+  local n=$1 name=$2 start=$SECONDS
+  shift 2
+  if "$@" >"$logs/$n.log" 2>&1; then
+    echo "| $name | GO | $((SECONDS - start)) s |" >"$logs/$n.row"
     echo "GO     $name"
   else
-    failed=1
-    rows+=("| $name | **NO-GO** | $((SECONDS - start)) s |")
-    echo "NO-GO  $name"
-    grep -vE '^\s+at ' "$log" | tail -25 | sed 's/^/         /'
+    echo "| $name | **NO-GO** | $((SECONDS - start)) s |" >"$logs/$n.row"
+    {
+      echo "NO-GO  $name"
+      grep -vE '^\s+at ' "$logs/$n.log" | tail -25 | sed 's/^/         /'
+    } >"$logs/$n.out"
+    cat "$logs/$n.out"
   fi
-}
-skip() {
-  rows+=("| $1 | Skipped: $2 | |")
-  echo "SKIP   $1 ($2)"
 }
 contract() {
   # Regenerating the API contract must not change it.
@@ -49,43 +47,63 @@ contract() {
 }
 scripts_ok() { for f in ops/*.sh scripts/*.sh; do bash -n "$f" || return 1; done; }
 unit_tests() { PGDATABASE=$unit TEST_DATABASE=isolated npm test; }
-serve() {
-  export PGDATABASE=$live DEVANIRA_LOCAL=1 BASE_URL=http://127.0.0.1:$port
+serve() { # serve DATABASE PORT
+  export PGDATABASE=$1 DEVANIRA_LOCAL=1 BASE_URL=http://127.0.0.1:$2
   # Never let a developer's keys reach the release checks: AI stays off here.
   unset KILATIN_ENABLED KILATIN_API_KEY FCM_PRIVATE_KEY VAPID_PRIVATE_KEY
-  setsid npx next start -H 127.0.0.1 -p "$port" >"$logs/web.log" 2>&1 &
-  pids+=($!)
-  if [ -n "${WORKER_USER:-}" ]; then
-    setsid runuser -u "$WORKER_USER" -- env PGUSER="${PGUSER:-$(id -un)}" npx tsx lib/worker.ts >"$logs/worker.log" 2>&1 &
-  else
-    setsid npx tsx lib/worker.ts >"$logs/worker.log" 2>&1 &
+  if curl -s -o /dev/null "$BASE_URL/"; then
+    echo "Port $2 is already in use. Set RELEASE_PORT."
+    return 1
   fi
-  pids+=($!)
+  setsid npx next start -H 127.0.0.1 -p "$2" >"$logs/web-$2.log" 2>&1 &
+  echo $! >>"$logs/pids"
+  if [ -n "${WORKER_USER:-}" ]; then
+    setsid runuser -u "$WORKER_USER" -- env PGUSER="${PGUSER:-$(id -un)}" npx tsx lib/worker.ts >"$logs/worker-$2.log" 2>&1 &
+  else
+    setsid npx tsx lib/worker.ts >"$logs/worker-$2.log" 2>&1 &
+  fi
+  echo $! >>"$logs/pids"
   for _ in $(seq 60); do
     [[ "$(curl -fsS "$BASE_URL/api/v1/health" 2>/dev/null)" == *'"worker":true'* ]] && return 0
     sleep 1
   done
-  cat "$logs/web.log" "$logs/worker.log"
+  cat "$logs/web-$2.log" "$logs/worker-$2.log"
   return 1
 }
+both_serve() { serve "$live" "$port" && serve "$guests" $((port + 1)); }
+on() { # on DATABASE PORT command... against one running workspace
+  local db=$1 at=$2
+  shift 2
+  PGDATABASE=$db DEVANIRA_LOCAL=1 BASE_URL=http://127.0.0.1:$at "$@"
+}
 
-createdb "$unit" && createdb "$live" || exit 1
-check "Lint and types" npm run lint
-check "Server scripts" scripts_ok
-check "API contract up to date" contract
-check "Unit and integration tests" unit_tests
-check "Production build" npm run build
-check "App and worker start healthy" serve
-check "Browser flow and accessibility" npm run e2e
-check "HTTP API" npm run test:http
-check "Customer test agent" npm run test:agent
+createdb "$unit" && createdb "$live" && createdb "$guests" || exit 1
+check 03 "API contract up to date" contract
+# Independent checks run side by side.
+check 01 "Lint and types" npm run lint &
+check 02 "Server scripts" scripts_ok &
+check 04 "Unit and integration tests" unit_tests &
 if command -v flutter >/dev/null; then
-  check "Flutter analyze" bash -c 'cd mobile && flutter analyze'
-  check "Flutter tests" bash -c 'cd mobile && flutter test'
+  { # Two Flutter commands at once would wait for each other's lock.
+    check 11 "Flutter analyze" bash -c 'cd mobile && flutter analyze'
+    check 12 "Flutter tests" bash -c 'cd mobile && flutter test'
+  } &
 else
-  skip "Flutter" "flutter is not installed"
+  echo "| Flutter | Skipped: not installed | |" >"$logs/11.row"
 fi
+wait
+check 05 "Production build" npm run build
+check 06 "App and worker start healthy" both_serve
+# The customers get their own workspace, so they cannot disturb the other tests.
+check 10 "100 simulated customers through MCP" on "$guests" $((port + 1)) npm run customers &
+visitors=$!
+check 07 "Browser flow and accessibility" on "$live" "$port" npm run e2e
+check 08 "HTTP API" on "$live" "$port" npm run test:http
+check 09 "Customer test agent" on "$live" "$port" npm run test:agent
+# Only the customers: a bare "wait" would also wait for the servers.
+wait "$visitors"
 
+grep -q 'NO-GO' "$logs"/*.row && failed=1
 verdict=$([ "$failed" = 0 ] && echo GO || echo NO-GO)
 {
   echo "# Release report · v$(node -p 'require("./package.json").version')"
@@ -94,7 +112,7 @@ verdict=$([ "$failed" = 0 ] && echo GO || echo NO-GO)
   echo
   echo "| Check | Result | Time |"
   echo "|---|---|---|"
-  printf '%s\n' "${rows[@]}"
+  cat "$logs"/*.row
 } >"$report"
 echo
 echo "$verdict. Report: $report"

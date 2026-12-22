@@ -550,6 +550,7 @@ form label.reveal {
   color: var(--muted);
 }
 form label.reveal input {
+  flex-shrink: 0;
   width: 1.25rem;
   height: 1.25rem;
   padding: 0;
@@ -781,6 +782,63 @@ form label.reveal input {
 .actions .secondary svg {
   width: 1.05rem;
   height: 1.05rem;
+}
+.copy {
+  gap: 0.45rem;
+  margin: 0.2rem 0 0.8rem;
+}
+.copy svg,
+.staffnext .secondary svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem 0 0.2rem;
+  padding-inline: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.search svg {
+  width: 1.1rem;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  font-size: 1rem;
+}
+.search:focus-within {
+  border-color: var(--primary);
+}
+.staffnext .actions {
+  flex-wrap: wrap;
+  margin: 0.8rem 0;
+}
+.staffnext [aria-pressed="true"] {
+  background: var(--tint);
+  border-color: var(--primary);
+}
+fieldset.plain {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+a.export {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 12px;
+  color: var(--text);
+  text-decoration: none;
 }
 @media (max-width: 63.99rem) {
   .shell {

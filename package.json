@@ -1,5 +1,6 @@
 {
   "name": "devanira",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,7 +16,9 @@
     "brand": "node scripts/tokens.mjs && node scripts/icons.mjs && node scripts/platform-icons.mjs",
     "kilatin:prices": "tsx scripts/kilatin-prices.ts",
     "kilatin:check": "tsx scripts/kilatin-check.ts",
-    "push:keys": "tsx scripts/push-keys.ts"
+    "push:keys": "tsx scripts/push-keys.ts",
+    "test:agent": "tsx tests/agent.ts",
+    "release:check": "bash scripts/release-check.sh"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",

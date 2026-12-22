@@ -19,12 +19,26 @@ ln -sfn "$release" "$root/current.new" && mv -T "$root/current.new" "$root/curre
 # Keep the service units in step with the release.
 sudo install -m 644 ops/devanira-web.service ops/devanira-worker.service /etc/systemd/system/
 sudo systemctl daemon-reload
+restarted=$SECONDS
 sudo systemctl restart devanira-web devanira-worker
 sleep 3
 # The domain defaults to APP_ORIGIN in web.env, so a plain "bash ops/deploy.sh" works.
 domain=${DEVANIRA_DOMAIN:-$(sed -n 's#^APP_ORIGIN=https://##p' /etc/devanira/web.env 2>/dev/null || true)}
 [ -n "$domain" ] || { echo "Set DEVANIRA_DOMAIN or APP_ORIGIN in /etc/devanira/web.env" >&2; exit 1; }
-if ! curl -fsS -o /dev/null "https://$domain/"; then
+# A release counts only when the site, the database and the worker all answer.
+# The worker's heartbeat must be newer than the restart, or it is the old worker's.
+healthy=""
+for _ in $(seq 20); do
+  age=$(curl -fsS "https://$domain/api/v1/health" 2>/dev/null |
+    sed -n 's/.*"workerAgeSeconds":\([0-9][0-9]*\).*/\1/p' || true)
+  if curl -fsS -o /dev/null "https://$domain/" &&
+    [ -n "$age" ] && [ "$age" -lt $((SECONDS - restarted)) ]; then
+    healthy=1
+    break
+  fi
+  sleep 3
+done
+if [ -z "$healthy" ]; then
   echo "Health check failed. Rolling back to $previous" >&2
   [ -n "$previous" ] && ln -sfn "$previous" "$root/current" && sudo systemctl restart devanira-web devanira-worker
   exit 1

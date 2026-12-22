@@ -3,6 +3,9 @@ import { z } from "zod";
 import { collections, request } from "../lib/contracts";
 import { anyDevice } from "../lib/push";
 import { configInput } from "../lib/gateway";
+import { profileInput } from "../lib/office";
+import { items as archiveItems } from "../lib/archive";
+import manifest from "../package.json";
 const prefix = "/api/v1";
 const operations: Record<string, Record<string, unknown>> = {};
 function add(method: string, path: string, status = 200, body?: z.ZodType) {
@@ -69,6 +72,15 @@ for (const [key, schema] of Object.entries(collections)) {
 }
 add("get", "gateway/catalog");
 add("post", "gateway", 201, configInput);
+add("get", "health");
+add("get", "export");
+add("get", "profile");
+add("post", "profile", 200, profileInput);
+add("post", "tasks/{id}/rate", 200, z.object({ good: z.boolean() }));
+add("get", "archive");
+add("post", "archive", 201, archiveItems);
+add("post", "archive/settings", 200, z.object({ useForAi: z.boolean() }));
+add("delete", "archive");
 add("get", "devices");
 add("post", "devices", 201, anyDevice);
 add("delete", "devices/{id}");
@@ -83,7 +95,7 @@ writeFileSync(
   JSON.stringify(
     {
       openapi: "3.1.0",
-      info: { title: "Devanira", version: "0.1.0" },
+      info: { title: "Devanira", version: manifest.version },
       paths: operations,
       security: [{ owner: [] }, { cookie: [] }],
       components: {

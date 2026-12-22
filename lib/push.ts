@@ -111,6 +111,8 @@ async function accessToken(c: NonNullable<ReturnType<typeof firebase>>) {
 // yesterday's brief instead of stacking notifications.
 export function fcmMessage(token: string, m: Message) {
   const kind = m.kind ?? "brief";
+  // Each staff answer is its own notification; briefs and recaps replace the last one.
+  const collapse = kind === "staff" ? m.task : kind;
   return {
     message: {
       token,
@@ -119,13 +121,18 @@ export function fcmMessage(token: string, m: Message) {
       android: {
         priority: "normal",
         ttl: "43200s",
-        collapse_key: kind,
-        notification: { channel_id: kind, tag: kind, icon: "ic_notification" },
+        collapse_key: collapse,
+        notification: {
+          // Android has channels for the brief and the recap; staff use the brief's.
+          channel_id: kind === "staff" ? "brief" : kind,
+          tag: collapse,
+          icon: "ic_notification",
+        },
       },
       apns: {
         headers: {
           "apns-priority": "5",
-          "apns-collapse-id": kind,
+          "apns-collapse-id": collapse,
           "apns-expiration": String(Math.floor(Date.now() / 1000) + 43200),
         },
         payload: {
@@ -222,7 +229,7 @@ export type Message = {
   title: string;
   body: string;
   task: string;
-  kind?: "brief" | "recap";
+  kind?: "brief" | "recap" | "staff";
 };
 // Sends to every device of the owner. Failures never affect the task.
 export async function notify(owner: string, message: Message) {
@@ -248,7 +255,11 @@ export async function notify(owner: string, message: Message) {
             vapidDetails: keys,
             TTL: 12 * 3600,
             urgency: "normal",
-            topic: message.kind ?? "brief",
+            // A topic replaces an undelivered message; staff answers stay separate.
+            topic:
+              message.kind === "staff"
+                ? message.task.replaceAll("-", "")
+                : (message.kind ?? "brief"),
           },
         );
         const r = await fetch(req.endpoint, {

@@ -81,3 +81,9 @@ npm test passed 20 tests:
 - **Use by AI**: nothing was attached while "use for AI" was off. Once on, only the owner's matching excerpt was attached, not another owner's archive. The recap counted one shared excerpt. A request with no matching words attached nothing, and clearing the archive stopped attachments.
 
 In Chromium, a ChatGPT-style conversations.json was imported through Settings (2 new items) and the consent switch was turned on. Flutter analyze reported no issues and 7 Flutter tests passed, including readable checklist and CSV previews. Real exports from the three services were not tested. Formats can change.
+
+## Release 1.0.0 gate · 22 Dec
+
+`npm run release:check` returned GO on all 11 checks: lint and types, server scripts, API contract, 21 unit and integration tests, production build, healthy start, browser flow with axe, HTTP API, the customer test agent, Flutter analyze and 8 Flutter tests.
+
+The customer test agent (`tests/agent.ts`) runs 12 journeys, then opens 11 pages in four combinations of device, theme and language, checking for script errors, sideways scrolling and WCAG A/AA violations. Its first run found a real bug: a slow settings response overwrote text being typed, and the empty text was then saved. It is fixed, and the agent now repeats that journey with a delayed response. The agent refuses to run while AI is on, so it cannot spend money.

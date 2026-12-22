@@ -9,7 +9,7 @@ import { migrate } from "./db";
 
 type Sql = postgres.Sql;
 
-const items = z
+export const items = z
   .array(
     z
       .object({

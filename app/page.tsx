@@ -45,6 +45,11 @@ import {
   Megaphone,
   Headset,
   Wrench,
+  FlaskConical,
+  Copy,
+  ThumbsUp,
+  ThumbsDown,
+  Search,
 } from "lucide-react";
 import type { Entry, FileInfo, Snapshot, Task } from "../lib/contracts";
 import { labels, examples } from "./strings";
@@ -69,6 +74,7 @@ type Detail = Task & {
   events: { seq: string; state: string; detail: string; created: string }[];
   files: FileInfo[];
   cost?: { spent: number; held: number };
+  rating?: number | null;
 };
 async function api(
   path: string,
@@ -221,7 +227,37 @@ function csvRows(text: string) {
   if (cell || row.length) rows.push([...row, cell]);
   return rows.slice(0, 200);
 }
-function Preview({ id, mime }: { id: string; mime: string }) {
+// Copies a text result for WhatsApp, Instagram or email.
+function CopyButton({ text, t }: { text: string; t: (k: string) => string }) {
+  const [done, setDone] = useState("");
+  return (
+    <button
+      type="button"
+      className="secondary copy"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text.trim());
+          setDone("copied");
+        } catch {
+          setDone("copyFailed");
+        }
+        setTimeout(() => setDone(""), 2500);
+      }}
+    >
+      {done === "copied" ? <Check /> : <Copy />}
+      <span aria-live="polite">{t(done || "copy")}</span>
+    </button>
+  );
+}
+function Preview({
+  id,
+  mime,
+  t,
+}: {
+  id: string;
+  mime: string;
+  t: (k: string) => string;
+}) {
   const [text, set] = useState("");
   useEffect(() => {
     fetch(url + "artifacts/" + id + "?preview")
@@ -230,7 +266,13 @@ function Preview({ id, mime }: { id: string; mime: string }) {
       .catch(() => set(""));
   }, [id]);
   if (!text) return null;
-  if (mime === "text/markdown") return <Markdown text={text} />;
+  if (mime === "text/markdown")
+    return (
+      <>
+        <Markdown text={text} />
+        <CopyButton text={text} t={t} />
+      </>
+    );
   if (mime === "text/csv") {
     const [head, ...body] = csvRows(text);
     return (
@@ -298,11 +340,17 @@ function KilatinSettings({
   const [models, setModels] = useState<KilatinModel[]>([]);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  // The form opens only after the saved settings arrive, so they never reset
+  // fields that are already being filled in.
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     fetch(url + "gateway", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setConfig(d?.config ?? null))
-      .catch(() => {});
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => {
+        setConfig(d.config ?? null);
+        setReady(true);
+      })
+      .catch(() => setNote("offline"));
     fetch(url + "gateway/catalog", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((list: KilatinModel[]) =>
@@ -361,79 +409,84 @@ function KilatinSettings({
               .map((r) => t("aiReason_" + r))
               .join(" · ")}
       </p>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          save(new FormData(e.currentTarget));
-        }}
-      >
-        <label className="reveal">
-          <input
-            type="checkbox"
-            name="enabled"
-            defaultChecked={config?.enabled ?? false}
-            key={"enabled" + (config?.enabled ?? "")}
-          />
-          {t("aiEnable")}
-        </label>
-        <label>
-          {t("aiKey")}
-          <input
-            name="key"
-            type="password"
-            autoComplete="off"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder={
-              config?.keyHint
-                ? t("aiKeyKeep").replace("{hint}", config.keyHint)
-                : "sk-kilat-…"
-            }
-          />
-        </label>
-        <label>
-          {t("aiModel")}
-          <select
-            name="model"
-            required
-            key={"model" + (config?.model ?? "") + models.length}
-            defaultValue={config?.model ?? "gpt-4o-mini"}
+      <fieldset className="plain" disabled={!ready}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            save(new FormData(e.currentTarget));
+          }}
+        >
+          <label className="reveal">
+            <input
+              type="checkbox"
+              name="enabled"
+              defaultChecked={config?.enabled ?? false}
+              key={"enabled" + (config?.enabled ?? "")}
+            />
+            {t("aiEnable")}
+          </label>
+          <label>
+            {t("aiKey")}
+            <input
+              name="key"
+              type="password"
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder={
+                config?.keyHint
+                  ? t("aiKeyKeep").replace("{hint}", config.keyHint)
+                  : "sk-kilat-…"
+              }
+            />
+          </label>
+          <label>
+            {t("aiModel")}
+            <select
+              name="model"
+              required
+              key={"model" + (config?.model ?? "") + models.length}
+              defaultValue={config?.model ?? "gpt-4o-mini"}
+            >
+              {models.map((m) => (
+                <option key={m.name} value={m.name}>
+                  {m.label} · Rp{idr(m.input)} / Rp{idr(m.output)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t("aiRate")}
+            <input
+              name="idrPerUsd"
+              type="number"
+              inputMode="numeric"
+              min={5000}
+              max={50000}
+              step={1}
+              required
+              key={"rate" + (config?.idrPerUsd ?? "")}
+              defaultValue={config?.idrPerUsd}
+            />
+          </label>
+          <label className="reveal">
+            <input
+              type="checkbox"
+              name="settle"
+              defaultChecked={config?.settle ?? false}
+              key={"settle" + (config?.settle ?? "")}
+            />
+            {t("aiSettle")}
+          </label>
+          <button
+            className="primary"
+            disabled={saving || !ready || !models.length}
           >
-            {models.map((m) => (
-              <option key={m.name} value={m.name}>
-                {m.label} · Rp{idr(m.input)} / Rp{idr(m.output)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t("aiRate")}
-          <input
-            name="idrPerUsd"
-            type="number"
-            inputMode="numeric"
-            min={5000}
-            max={50000}
-            step={1}
-            required
-            key={"rate" + (config?.idrPerUsd ?? "")}
-            defaultValue={config?.idrPerUsd}
-          />
-        </label>
-        <label className="reveal">
-          <input
-            type="checkbox"
-            name="settle"
-            defaultChecked={config?.settle ?? false}
-            key={"settle" + (config?.settle ?? "")}
-          />
-          {t("aiSettle")}
-        </label>
-        <button className="primary" disabled={saving || !models.length}>
-          {t("aiSave")}
-        </button>
-      </form>
+            {t("aiSave")}
+          </button>
+        </form>
+      </fieldset>
       {note && <p role="status">{t(note)}</p>}
       {config?.validUntil && (
         <p>{t("aiValid").replace("{date}", date(config.validUntil))}</p>
@@ -637,6 +690,80 @@ function ArchiveSettings({ t }: { t: (k: string) => string }) {
     </>
   );
 }
+// Settings › Business profile. Staff read this text with every request.
+function BusinessProfile({ t }: { t: (k: string) => string }) {
+  // Undefined until the saved text arrives. An editable empty field would let a
+  // slow response overwrite what the person has already typed.
+  const [text, setText] = useState<string>();
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    fetch(url + "profile", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => setText(d.text))
+      .catch(() => setNote("offline"));
+  }, []);
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const r = await fetch(url + "profile", {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+        }).catch(() => undefined);
+        setNote(r?.ok ? "profileSaved" : "error");
+      }}
+    >
+      <label>
+        {t("profileLabel")}
+        <textarea
+          maxLength={2000}
+          disabled={text === undefined}
+          value={text ?? ""}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={t("profileHint")}
+        />
+      </label>
+      <button className="primary" disabled={text === undefined}>
+        {t("aiSave")}
+      </button>
+      {note && <p role="status">{t(note)}</p>}
+    </form>
+  );
+}
+// Settings › System status, from the same public check the release gate uses.
+function SystemStatus({
+  t,
+  ai,
+}: {
+  t: (k: string) => string;
+  ai?: Snapshot["gateway"];
+}) {
+  const [h, setH] = useState<{ db: boolean; worker: boolean }>();
+  useEffect(() => {
+    fetch(url + "health", { cache: "no-store" })
+      .then((r) => r.json())
+      .then(setH)
+      .catch(() => setH({ db: false, worker: false }));
+  }, []);
+  const line = (label: string, ok?: boolean) => (
+    <div className="row" key={label}>
+      {t(label)}
+      <span className={"status " + (ok ? "completed" : "blocked")}>
+        {ok ? <Check /> : <TriangleAlert />}
+        {t(ok === undefined ? "loading" : ok ? "statusOk" : "statusBad")}
+      </span>
+    </div>
+  );
+  return (
+    <>
+      {line("statusDb", h?.db)}
+      {line("statusWorker", h?.worker)}
+      {line("statusAi", ai?.open ?? false)}
+    </>
+  );
+}
 export default function Workspace() {
   const [editing, setEditing] = useState<Entry>();
   const [page, setPage] = useState("home"),
@@ -652,7 +779,9 @@ export default function Workspace() {
     [offset, setOffset] = useState(0),
     [upload, setUpload] = useState<{ name: string; text: string }>();
   const [locked, lock] = useState(false),
-    [reveal, setReveal] = useState(false);
+    [reveal, setReveal] = useState(false),
+    [query, setQuery] = useState(""),
+    [rated, setRated] = useState({ task: "", note: "" });
   const [message, msg] = useState(""),
     [busy, setBusy] = useState(false),
     [store, save] = useState<Snapshot & { local: boolean }>();
@@ -1308,7 +1437,7 @@ export default function Workspace() {
         {preview &&
           ["text/markdown", "text/plain", "text/csv", "text/html"].includes(
             f.mime,
-          ) && <Preview id={f.id} mime={f.mime} />}
+          ) && <Preview id={f.id} mime={f.mime} t={t} />}
         <a className="row" download href={url + "artifacts/" + f.id}>
           <FileText />
           <span>
@@ -1341,6 +1470,17 @@ export default function Workspace() {
     );
   }
   function tasks(data: Snapshot) {
+    const needle = query.trim().toLowerCase();
+    const found = data.tasks.filter(
+      (r) =>
+        !needle ||
+        r.prompt.toLowerCase().includes(needle) ||
+        t(r.state).toLowerCase().includes(needle) ||
+        (r.role &&
+          t("staff_" + r.role)
+            .toLowerCase()
+            .includes(needle)),
+    );
     if (!task)
       return (
         <>
@@ -1349,7 +1489,20 @@ export default function Workspace() {
             {t("new")}
           </button>
           {!data.tasks.length && <p>{t("empty")}</p>}
-          {data.tasks.map((r) => (
+          {data.tasks.length > 3 && (
+            <label className="search">
+              <Search aria-hidden />
+              <input
+                type="search"
+                aria-label={t("searchTasks")}
+                placeholder={t("searchTasks")}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+          )}
+          {data.tasks.length > 0 && !found.length && <p>{t("noMatch")}</p>}
+          {found.map((r) => (
             <button
               key={r.id}
               className="row"
@@ -1432,6 +1585,62 @@ export default function Workspace() {
           ))}
         </div>
         {files(task.files, true)}
+        {task.role && task.state === "completed" && (
+          <section className="staffnext">
+            <div className="actions" role="group" aria-label={t("rateLabel")}>
+              <span>{t("rateLabel")}</span>
+              {([true, false] as const).map((good) => (
+                <button
+                  key={String(good)}
+                  className="secondary"
+                  aria-pressed={task.rating === (good ? 1 : -1)}
+                  disabled={busy}
+                  onClick={() =>
+                    perform(async () => {
+                      const r = await api("tasks/" + task.id + "/rate", {
+                        good,
+                      });
+                      select({ ...task, rating: good ? 1 : -1 });
+                      setRated({
+                        task: task.id,
+                        note: r.learned ? "rateLearned" : "rateThanks",
+                      });
+                    })
+                  }
+                >
+                  {good ? <ThumbsUp /> : <ThumbsDown />}
+                  {t(good ? "rateGood" : "rateBad")}
+                </button>
+              ))}
+            </div>
+            {rated.task === task.id && <p role="status">{t(rated.note)}</p>}
+            <form
+              key={task.id}
+              onSubmit={submit((f) =>
+                send(
+                  String(f.get("follow") ?? ""),
+                  "auto",
+                  false,
+                  task.role!,
+                  task.id,
+                ),
+              )}
+            >
+              <label>
+                {t("followUp").replace("{staff}", t("staff_" + task.role))}
+                <textarea
+                  name="follow"
+                  required
+                  maxLength={8000}
+                  placeholder={t("followHint")}
+                />
+              </label>
+              <button className="primary" disabled={busy}>
+                {t("sendStaff")}
+              </button>
+            </form>
+          </section>
+        )}
         <h2>{t("history")}</h2>
         <ol aria-live="polite">
           {task.events.map((e) => (
@@ -1493,6 +1702,7 @@ export default function Workspace() {
           ["it", Wrench],
           ["cs", Headset],
           ["marketing", Megaphone],
+          ["qa", FlaskConical],
         ] as const;
         return (
           <>
@@ -1915,8 +2125,19 @@ export default function Workspace() {
                 <option value="rtl">RTL</option>
               </select>
             </label>
+            <h2>{t("statusTitle")}</h2>
+            <SystemStatus t={t} ai={data.gateway} />
+            <h2>{t("profileTitle")}</h2>
+            <p>{t("profileAbout")}</p>
+            <BusinessProfile t={t} />
             <h2>{t("archiveTitle")}</h2>
             <ArchiveSettings t={t} />
+            <h2>{t("exportTitle")}</h2>
+            <p>{t("exportAbout")}</p>
+            <a className="secondary export" download href={url + "export"}>
+              <Download />
+              {t("exportButton")}
+            </a>
             <h2>{t("aiTitle")}</h2>
             <KilatinSettings
               t={t}

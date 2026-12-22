@@ -12,7 +12,7 @@ export const kinds = [
   "recap",
 ] as const;
 // Office staff. Each role answers through the metered AI gateway with its own brief.
-export const roles = ["it", "cs", "marketing"] as const;
+export const roles = ["it", "cs", "marketing", "qa"] as const;
 export const request = z
   .object({
     requestId: id,

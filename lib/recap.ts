@@ -150,7 +150,7 @@ export async function stats(
 
 const xml = (s: string) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-const colors = ["#2F7A5E", "#782C42", "#C6A76D"];
+const colors = ["#2F7A5E", "#803347", "#9CC3B0"];
 
 export async function card(
   s: Stats,
@@ -190,36 +190,35 @@ export async function card(
     )
     .join("");
   const row = (y: number, k: string, v: string) =>
-    `<text x="130" y="${y}" font-size="32" fill="#4A5A52">${xml(k)}</text><text x="950" y="${y}" font-size="34" font-weight="bold" text-anchor="end" fill="#103D32">${xml(v)}</text>`;
+    `<text x="130" y="${y}" font-size="32" fill="#4A5A52">${xml(k)}</text><text x="950" y="${y}" font-size="34" font-weight="bold" text-anchor="end" fill="#194638">${xml(v)}</text>`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
-<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#103D32"/><stop offset="1" stop-color="#0B2A22"/></linearGradient></defs>
-<rect width="1080" height="1920" fill="url(#g)"/>
-<circle cx="1080" cy="0" r="340" fill="#782C42" opacity=".85"/>
-<path d="M120 120Q120 170 170 170Q120 170 120 220Q120 170 70 170Q120 170 120 120" fill="#C6A76D"/>
-<g font-family="DejaVu Sans" fill="#F8F5ED">
+<rect width="1080" height="1920" fill="#194638"/>
+<circle cx="1080" cy="0" r="340" fill="#803347" opacity=".85"/>
+<g transform="translate(74 104) scale(1)"><path fill="#F7F6F2" d="M16 16H64A48 48 0 0 1 64 112H16V88H64A24 24 0 0 0 64 40H40V64H16Z"/><path fill="#D898A8" d="M16 72H40V88H16Z"/></g>
+<g font-family="DejaVu Sans" fill="#F7F6F2">
 <text x="90" y="300" font-family="DejaVu Serif" font-size="58">${xml(c.heading)}</text>
-<text x="90" y="360" font-size="32" fill="#C6A76D">${xml(range)}</text>
+<text x="90" y="360" font-size="32" fill="#9CC3B0">${xml(range)}</text>
 <text x="90" y="720" font-family="DejaVu Serif" font-size="230" font-weight="bold">${s.finished}</text>
 <text x="90" y="790" font-size="44">${xml(s.finished ? c.finished : c.none)}</text>
-<rect x="90" y="840" width="${Math.min(900, 64 + c.ranks[r].length * 21)}" height="64" rx="32" fill="#C6A76D"/>
-<text x="120" y="884" font-size="32" font-weight="bold" fill="#103D32">${xml(c.ranks[r])}</text>
+<rect x="90" y="840" width="${Math.min(900, 64 + c.ranks[r].length * 21)}" height="64" rx="32" fill="#9CC3B0"/>
+<text x="120" y="884" font-size="32" font-weight="bold" fill="#194638">${xml(c.ranks[r])}</text>
 <text x="990" y="884" font-size="34" text-anchor="end">${xml(c.streak(s.streak))}</text>
-${s.focus.length ? `<text x="90" y="990" font-size="28" fill="#C6A76D">${xml(c.focus.toUpperCase())}</text>${bars}${legend}` : ""}
+${s.focus.length ? `<text x="90" y="990" font-size="28" fill="#9CC3B0">${xml(c.focus.toUpperCase())}</text>${bars}${legend}` : ""}
 <text x="90" y="1200" font-size="32">${xml(c.busiest)}: ${xml(busiest)}</text>
 </g>
 <g font-family="DejaVu Sans Mono">
-<rect x="90" y="1310" width="900" height="470" rx="20" fill="#F8F5ED"/>
-<text x="540" y="1385" font-size="34" font-weight="bold" text-anchor="middle" fill="#103D32" letter-spacing="6">${xml(c.receipt)}</text>
-<line x1="130" y1="1420" x2="950" y2="1420" stroke="#103D32" stroke-width="3" stroke-dasharray="12 10"/>
+<rect x="90" y="1310" width="900" height="470" rx="20" fill="#F7F6F2"/>
+<text x="540" y="1385" font-size="34" font-weight="bold" text-anchor="middle" fill="#194638" letter-spacing="6">${xml(c.receipt)}</text>
+<line x1="130" y1="1420" x2="950" y2="1420" stroke="#194638" stroke-width="3" stroke-dasharray="12 10"/>
 ${row(1490, c.aiCalls, String(s.aiCalls))}
 ${row(1560, c.aiSpend, `${money(s.aiSpend)} ${c.of} ${money(s.limit)}`)}
 ${row(1630, c.memory, String(s.shared))}
 ${row(1700, c.host, c.hostValue)}
-<line x1="130" y1="1740" x2="950" y2="1740" stroke="#103D32" stroke-width="3" stroke-dasharray="12 10"/>
+<line x1="130" y1="1740" x2="950" y2="1740" stroke="#194638" stroke-width="3" stroke-dasharray="12 10"/>
 </g>
-<g font-family="DejaVu Serif" fill="#F8F5ED">
+<g font-family="DejaVu Serif" fill="#F7F6F2">
 <text x="90" y="1855" font-size="44">Devanira</text>
-<text x="990" y="1855" font-family="DejaVu Sans" font-size="28" text-anchor="end" fill="#C6A76D">${xml(c.tagline)}</text>
+<text x="990" y="1855" font-family="DejaVu Sans" font-size="28" text-anchor="end" fill="#9CC3B0">${xml(c.tagline)}</text>
 </g></svg>`;
   // The fox mascot sleeps on an empty week and stands taller as the rank rises.
   const fox = await sharp(await readFile(join(process.cwd(), "public/fox.png")))

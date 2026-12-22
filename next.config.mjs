@@ -4,7 +4,15 @@ const { version } = JSON.parse(
 );
 export default {
   env: { APP_VERSION: version },
-  serverExternalPackages: ["postgres", "sharp"],
+  serverExternalPackages: [
+    "postgres",
+    "sharp",
+    // These read their own data files at run time and break when bundled.
+    "pdfkit",
+    "fontkit",
+    "docx",
+    "pptxgenjs",
+  ],
   experimental: { cpus: 2 },
   devIndicators: false,
   async headers() {

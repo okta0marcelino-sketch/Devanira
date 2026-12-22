@@ -35,6 +35,7 @@ export async function reserve(
   max: Metrics,
   taskCap: number,
   registry = kilatin,
+  dailyCap = ceiling,
 ) {
   const rate = registry.get(sku);
   if (!rate) throw Error("Unknown price");
@@ -78,6 +79,11 @@ export async function reserve(
       throw Error("Task limit");
     if (BigInt(totals.monthly) + BigInt(cost) > ceiling)
       throw Error("Monthly limit");
+    const [today] =
+      await q`select coalesce(sum(coalesce(actual,reserved)),0) as total from ledger
+        where owner=${owner} and created>=date_trunc('day',clock_timestamp() at time zone 'UTC') at time zone 'UTC'`;
+    if (BigInt(today.total) + BigInt(cost) > dailyCap)
+      throw Error("Daily limit");
     await q`insert into ledger(owner,task,call,month,sku,reserved) values(${owner},${task},${call},${clock.month}::date,${sku},${cost})`;
     return true;
   });

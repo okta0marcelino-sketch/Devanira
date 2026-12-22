@@ -44,9 +44,9 @@ public final class Workspace extends Activity {
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   prefs=getSharedPreferences("workspace",MODE_PRIVATE);id=Locale.getDefault().getLanguage().equals("id");
   boolean dark=(getResources().getConfiguration().uiMode&48)==32;
-  ink=parseColor(dark?"#F8F5ED":"#101D18");muted=parseColor(dark?"#BBCBC0":"#526359");
-  primary=parseColor(dark?"#A8BFA8":"#103D32");onPrimary=parseColor(dark?"#101D18":"#FFFFFF");
-  ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(parseColor(dark?"#101D18":"#F8F5ED"));
+  ink=parseColor(dark?"#F7F6F2":"#111512");muted=parseColor(dark?"#A9B0AA":"#656B66");
+  primary=parseColor(dark?"#9CC3B0":"#194638");onPrimary=parseColor(dark?"#111512":"#FFFFFF");
+  ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(parseColor(dark?"#111512":"#F7F6F2"));
   LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);
   scroll.addView(body);setContentView(scroll);
   scroll.setOnApplyWindowInsetsListener((v,i)->{int x=Math.max(dp(20),(v.getWidth()-dp(620))/2);v.setPadding(x+i.getSystemWindowInsetLeft(),dp(16)+i.getSystemWindowInsetTop(),x+i.getSystemWindowInsetRight(),dp(16)+i.getSystemWindowInsetBottom());return i;});
@@ -54,7 +54,7 @@ public final class Workspace extends Activity {
   ImageView image=new ImageView(this);image.setImageResource(R.drawable.fox);body.addView(image,-1,dp(96));
   TextView title=text("Devanira",30);title.setTypeface(Typeface.SERIF);title.setGravity(Gravity.CENTER);body.addView(title);
   body.addView(text(t("Private workspace","Ruang kerja pribadi"),19));
-  host=input("https://letsngoffice.com");host.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);host.setText(prefs.getString("host",""));body.addView(host);
+  host=input("https://devanira.kilatin.store");host.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);host.setText(prefs.getString("host",""));body.addView(host);
   token=input(t("Workspace key · session only","Kunci ruang kerja · sesi ini"));token.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
   token.setSaveEnabled(false);token.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);body.addView(token);
   body.addView(text(t("Use only a server you trust. Drafts stay on this device until submitted.","Gunakan server tepercaya. Draf tetap di perangkat sampai dikirim."),14));

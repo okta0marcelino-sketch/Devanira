@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Replaces the workspace key with 48 lowercase hex characters (0-9, a-f), which
 # are easy to read from a photo and to type on a phone. Signs out every browser
-# and app. Usage, as root: bash ops/reset-key.sh
+# and app, and turns off two-step verification: set it up again after signing
+# in. This is also the way back in when phone and recovery codes are lost. Usage, as root: bash ops/reset-key.sh
 set -euo pipefail
 env=/etc/devanira/web.env
 [ "$(id -u)" = 0 ] || { echo "Jalankan sebagai root." >&2; exit 1; }

@@ -11,6 +11,10 @@ The Next.js app and worker require Node.js 24, npm and PostgreSQL. Video require
 - [Host and repository audit](docs/AUDIT.md)
 - [Comparison with Dots and Muse](docs/COMPETITIVE.md)
 - [Fox Trail weekly recap](docs/VIRAL.md)
+- [Status of the 250 audit recommendations](docs/TRACEABILITY.md), [backlog](docs/BACKLOG.md) and [roadmap](docs/ROADMAP.md)
+- [Business requirements](docs/BRD.md), [functional specification](docs/FSD.md), [database](docs/DATABASE.md), [agent architecture](docs/AGENT-ARCHITECTURE.md)
+- [Brand](docs/BRAND-GUIDELINES.md), [QA plan](docs/QA-PLAN.md), [disaster recovery](docs/DISASTER-RECOVERY.md)
+- [User guide in Indonesian](docs/PANDUAN-PENGGUNA.md) and [developer guide](docs/DEVELOPER-GUIDE.md)
 - [Changelog](CHANGELOG.md) and [30 feedback items](docs/MASUKAN-30.md)
 - [100 simulated customers](docs/MASUKAN-100.md)
 

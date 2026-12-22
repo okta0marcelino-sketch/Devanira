@@ -50,10 +50,10 @@ function poster(title: string, footer: string, wide = false) {
     throw new Unsupported("shorten");
   const [w, h] = wide ? [1280, 720] : [1080, 1350];
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
- <rect width="100%" height="100%" fill="#103D32"/><circle cx="${w}" cy="0" r="295" fill="#782C42"/>
- <path d="M70 45Q70 90 115 90Q70 90 70 135Q70 90 25 90Q70 90 70 45" fill="#C6A76D"/>
- <path d="M70 ${h - 135}H${w - 70}" stroke="#C6A76D" stroke-width="2"/>
- <g font-family="DejaVu Serif" fill="#F8F5ED">
+ <rect width="100%" height="100%" fill="#194638"/><circle cx="${w}" cy="0" r="295" fill="#803347"/>
+ <g transform="translate(58 34) scale(.8)"><path fill="#F7F6F2" d="M16 16H64A48 48 0 0 1 64 112H16V88H64A24 24 0 0 0 64 40H40V64H16Z"/><path fill="#D898A8" d="M16 72H40V88H16Z"/></g>
+ <path d="M70 ${h - 135}H${w - 70}" stroke="#9CC3B0" stroke-width="2"/>
+ <g font-family="DejaVu Serif" fill="#F7F6F2">
  ${rows.map((line, i) => `<text x="70" y="${h / 2 + (i - (rows.length - 1) / 2) * (wide ? 78 : 110)}" font-size="${wide ? 65 : 84}" textLength="${Math.min(w - 140, line.length * (wide ? 39 : 55))}" lengthAdjust="spacingAndGlyphs">${xml(line)}</text>`).join("")}
  <text x="70" y="${h - 65}" font-family="DejaVu Sans" font-size="30">${xml(footer)}</text></g></svg>`;
 }
@@ -219,7 +219,7 @@ export async function render(
   }
   if (kind === "video") return video(lines, signal);
   if (kind === "website") {
-    const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'"><title>${xml(title)}</title><style>body{margin:0;background:#F8F5ED;color:#103D32;font:1.3rem/1.6 system-ui;overflow-wrap:anywhere}main{max-width:52rem;margin:12vh auto;padding:2rem;border-top:5px solid #782C42}h1{font:clamp(2.4rem,8vw,6rem)/1.1 Georgia,serif;letter-spacing:-.04em}</style><main><h1>${xml(title)}</h1>${details.map((s) => "<p>" + xml(s) + "</p>").join("")}</main></html>`;
+    const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'"><title>${xml(title)}</title><style>body{margin:0;background:#F7F6F2;color:#194638;font:1.3rem/1.6 system-ui;overflow-wrap:anywhere}main{max-width:52rem;margin:12vh auto;padding:2rem;border-top:5px solid #803347}h1{font:clamp(2.4rem,8vw,6rem)/1.1 system-ui,sans-serif;letter-spacing:-.02em}</style><main><h1>${xml(title)}</h1>${details.map((s) => "<p>" + xml(s) + "</p>").join("")}</main></html>`;
     return [file("index.html", "text/html", html)];
   }
   if (kind === "table") {

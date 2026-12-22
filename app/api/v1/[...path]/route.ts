@@ -1,6 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { authenticate, login, origin } from "../../../../lib/auth";
+import {
+  authenticate,
+  beginFactor,
+  disableFactor,
+  enableFactor,
+  login,
+  logout,
+  origin,
+  revoke,
+  security,
+} from "../../../../lib/auth";
+import { convert } from "../../../../lib/documents";
+import {
+  eraseAll,
+  eraseTask,
+  feedbackInput,
+  retention,
+  search,
+  setRetention,
+  verifyAudit,
+} from "../../../../lib/privacy";
 import { migrate } from "../../../../lib/db";
 import { id, collections } from "../../../../lib/contracts";
 import { create, Problem, snapshot, transition } from "../../../../lib/tasks";
@@ -9,6 +29,7 @@ import { saveProfile } from "../../../../lib/agents";
 import {
   catalog,
   configSummary,
+  estimate,
   reported,
   saveConfig,
 } from "../../../../lib/gateway";
@@ -49,6 +70,15 @@ async function body(req: NextRequest) {
   }
   return JSON.parse(Buffer.concat(chunks).toString());
 }
+// A runaway script or a stuck client must not flood the workspace.
+const recent: number[] = [];
+const perMinute = Number(process.env.API_WRITES_PER_MINUTE) || 240;
+function throttle() {
+  const now = Date.now();
+  while (recent.length && recent[0] < now - 60000) recent.shift();
+  if (recent.length >= perMinute) throw new Problem("Too many requests", 429);
+  recent.push(now);
+}
 async function route(
   req: NextRequest,
   ctx: { params: Promise<{ path: string[] }> },
@@ -65,21 +95,23 @@ async function route(
       return json(h, h.ok ? 200 : 503);
     }
     if (post && resource === "session") {
-      const { token } = z
-        .object({ token: z.string().max(512) })
-        .parse(await body(req));
+      const input = await body(req);
+      const { value, age } = await login(input);
+      if (input.app) return json({ ok: true, session: value });
       const res = json({ ok: true });
-      res.cookies.set("__Host-devanira", login(token), {
+      res.cookies.set("__Host-devanira", value, {
         httpOnly: true,
         secure: true,
         sameSite: "strict",
         path: "/",
-        maxAge: 86400,
+        maxAge: age,
       });
       return res;
     }
-    const owner = authenticate(req, local);
+    const { owner, session } = await authenticate(req, local);
+    if (!get) throttle();
     if (resource === "session" && req.method === "DELETE") {
+      await logout(session);
       const res = json({ ok: true });
       res.cookies.set("__Host-devanira", "", {
         secure: true,
@@ -100,6 +132,37 @@ async function route(
           "Content-Disposition": 'attachment; filename="' + name + '"',
         },
       });
+    }
+    if (resource === "security") {
+      if (get && !key) return json(await security(session));
+      if (get && key === "log") return json(await verifyAudit());
+      if (post && key === "authenticator")
+        return json(await beginFactor(await body(req), local));
+      if (post && key === "enable")
+        return json(await enableFactor(await body(req)));
+      if (post && key === "disable")
+        return json(await disableFactor(await body(req)));
+      if (post && key === "erase")
+        return json(await eraseAll(owner, await body(req)));
+      if (get && key === "retention") return json(await retention(owner));
+      if (post && key === "retention")
+        return json(await setRetention(owner, await body(req)));
+    }
+    if (resource === "sessions" && req.method === "DELETE")
+      return json(await revoke(key ? id.parse(key) : null, session));
+    if (get && resource === "search" && !key)
+      return json(await search(owner, req.nextUrl.searchParams.get("q") ?? ""));
+    if (resource === "feedback" && !key) {
+      if (get)
+        return json(
+          await sql`select id,data,created from records where owner=${owner} and collection='feedback' order by created desc limit 50`,
+        );
+      if (post) {
+        const input = feedbackInput.parse(await body(req));
+        const [row] =
+          await sql`insert into records(owner,collection,data) values(${owner},'feedback',${sql.json(input)}) returning id,data,created`;
+        return json(row, 201);
+      }
     }
     if (resource === "profile") {
       if (get && !key) return json({ text: await businessProfile(owner) });
@@ -131,6 +194,10 @@ async function route(
           throw new Problem("Catalog unavailable", 409);
         }
       }
+      if (post && key === "estimate")
+        return json(
+          await estimate(await body(req), await businessProfile(owner)),
+        );
       if (post && !key) {
         try {
           return json(await saveConfig(await body(req)), 201);
@@ -178,6 +245,8 @@ async function route(
     if (resource === "tasks") {
       if (post && !key)
         return json({ id: await create(owner, await body(req)) }, 202);
+      if (key && !action && req.method === "DELETE")
+        return json(await eraseTask(owner, key));
       if (key && post && action === "pin")
         return json(await pin(owner, key, await body(req)));
       if (key && post && action === "rate")
@@ -188,7 +257,7 @@ async function route(
       }
       if (key && get) {
         const [task] =
-          await sql`select id,prompt,kind,project,attachment,role,source,rating,pinned,state,detail,mode,created from tasks where owner=${owner} and id=${key}`;
+          await sql`select id,prompt,kind,project,attachment,role,source,rating,pinned,review,state,detail,mode,created from tasks where owner=${owner} and id=${key} and not erased`;
         if (!task) throw new Problem("Not found", 404);
         if (action === "events") {
           let seq = z.coerce
@@ -266,6 +335,18 @@ async function route(
       const [f] =
         await sql`select body,mime,name from files where owner=${owner} and id=${key}`;
       if (!f) throw new Problem("Not found", 404);
+      const as = req.nextUrl.searchParams.get("as");
+      if (as) {
+        const out = await convert(f as Parameters<typeof convert>[0], as);
+        return new Response(new Uint8Array(out.body), {
+          headers: {
+            "Content-Type": out.mime,
+            "Cache-Control": "private,no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": 'attachment; filename="' + out.name + '"',
+          },
+        });
+      }
       const inline =
         ["video/mp4", "image/png", "text/markdown", "text/plain"].includes(
           f.mime,
@@ -345,6 +426,20 @@ async function route(
         const [row] =
           await sql`insert into records(owner,collection,data) values(${owner},${resource},${sql.json(input)}) returning id,data,version`;
         return json(row, 201);
+      }
+      // Correct a memory in place. The version stops two devices overwriting each other.
+      if (post && resource === "memory" && !action) {
+        const { version, note } = z
+          .object({
+            version: z.number().int(),
+            note: collections.memory.shape.note,
+          })
+          .strict()
+          .parse(await body(req));
+        const [row] =
+          await sql`update records set data=data||${sql.json({ note })}, version=version+1 where owner=${owner} and collection='memory' and id=${key} and version=${version} returning id,data,version`;
+        if (!row) throw new Problem("Changed elsewhere", 409);
+        return json(row);
       }
       if (post && resource === "agents" && action === "activate") {
         const { version } = z

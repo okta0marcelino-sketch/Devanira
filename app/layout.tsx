@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import "@fontsource-variable/manrope/index.css";
-import "@fontsource-variable/source-serif-4/index.css";
+import "@fontsource-variable/inter/index.css";
+import "@fontsource-variable/jetbrains-mono/index.css";
 import "./tokens.css";
 import "./style.css";
 export const viewport = {
@@ -8,8 +9,8 @@ export const viewport = {
   initialScale: 1,
   viewportFit: "cover" as const,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F8F5ED" },
-    { media: "(prefers-color-scheme: dark)", color: "#101D18" },
+    { media: "(prefers-color-scheme: light)", color: "#F7F6F2" },
+    { media: "(prefers-color-scheme: dark)", color: "#111512" },
   ],
 };
 export const metadata = {
@@ -19,9 +20,23 @@ export const metadata = {
     title: "Devanira",
     statusBarStyle: "default" as const,
   },
+  metadataBase: new URL(process.env.APP_ORIGIN || "http://localhost:3000"),
   description:
-    "Your personal workspace for tasks, documents and creative projects.",
-  icons: { icon: "/mark.svg", apple: "/icon-192.png" },
+    "Ruang kerja AI milik Anda. Menulis, membalas pelanggan, merencanakan, dan menyiapkan dokumen.",
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "32x32" },
+    ],
+    apple: "/icon-180.png",
+  },
+  openGraph: {
+    title: "Devanira",
+    description: "Intelligence that works.",
+    siteName: "Devanira",
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Devanira" }],
+  },
+  twitter: { card: "summary_large_image" as const },
 };
 export default function Layout({ children }: { children: ReactNode }) {
   return (

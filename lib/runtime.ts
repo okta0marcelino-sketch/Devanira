@@ -9,6 +9,7 @@ import { notify, recapNotice, summary, type Message } from "./push";
 import { card, recapLanguage, stats } from "./recap";
 import { zoneOf } from "./brief";
 import { event, enqueue, Problem } from "./tasks";
+import { review } from "./review";
 import type { Task } from "./contracts";
 const bounded = (name: string, fallback: number, min: number) => {
   const v = Number(process.env[name]);
@@ -194,6 +195,7 @@ export async function work() {
         for (let i = 0; i < excerpts.length; i++)
           await sql`insert into audit(owner,subject,action) values(${owner},${id},'archive_shared')`;
       }
+      const profile = task.role ? await businessProfile(owner) : "";
       const out = await complete(
         owner,
         id,
@@ -203,14 +205,16 @@ export async function work() {
         context,
         signal.signal,
         task.role ?? null,
-        task.role ? await businessProfile(owner) : "",
+        profile,
+        task.mode,
       );
       if (!(await record("validating", "model"))) return true;
       await record(
         "completed",
         out.settled ? "model" : "modelHold",
         async (q) => {
-          await q`insert into files(owner,task,name,mime,body) values(${owner},${id},${task.role === "marketing" ? "promosi.md" : "answer.md"},'text/markdown',${Buffer.from(out.text + (out.truncated ? "\n\n…\n" : "\n"))})`;
+          await q`update tasks set review=${q.json(review(out.text, [prompt, context, profile].join("\n")))} where owner=${owner} and id=${id}`;
+          await q`insert into files(owner,task,name,mime,body) values(${owner},${id},${task.role === "marketing" ? "promosi.md" : task.role === "office" ? "dokumen.md" : "answer.md"},'text/markdown',${Buffer.from(out.text + (out.truncated ? "\n\n…\n" : "\n"))})`;
         },
       );
       // Staff work can take a while: tell the owner's devices when it is ready.

@@ -5,14 +5,15 @@
   --rail: color-mix(in srgb, var(--canvas) 96%, var(--muted));
   --tint: color-mix(in srgb, var(--canvas), var(--primary) 10%);
   --soft: color-mix(in srgb, var(--maroon) 9%, var(--canvas));
-  --serif: "Source Serif 4 Variable", Georgia, serif;
+  --head: "Manrope Variable", system-ui, sans-serif;
+  --code: "JetBrains Mono Variable", ui-monospace, monospace;
 }
 body {
   margin: 0;
   color: var(--text);
   background: var(--canvas);
   font:
-    500 1rem/1.55 "Manrope Variable",
+    400 1rem/1.55 "Inter Variable",
     system-ui,
     sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -34,7 +35,7 @@ a {
   gap: 0.65rem;
   background: transparent;
   cursor: pointer;
-  border-radius: 10px;
+  border-radius: 8px;
   text-decoration: none;
   min-height: 44px;
   padding: 0.5rem 0.8rem;
@@ -75,11 +76,20 @@ aside,
   top: 0;
   border-inline-end: 1px solid var(--border);
 }
+.symbol {
+  fill: var(--primary);
+  width: auto;
+  height: auto;
+}
+.symbol .bar {
+  fill: var(--maroon);
+}
 .brand,
-.wordmark {
-  font: 600 1.64rem/1.2 var(--serif);
-  letter-spacing: -0.05em;
-  color: var(--primary);
+.lockup {
+  color: var(--text);
+}
+.symbol.letters {
+  fill: var(--text);
 }
 .brand {
   display: flex;
@@ -87,9 +97,6 @@ aside,
   gap: 0.66rem;
   padding-inline: 0.7rem;
   margin-bottom: 2.35rem;
-}
-.brand img {
-  border-radius: 28%;
 }
 .brand button {
   margin-inline-start: auto;
@@ -113,7 +120,7 @@ nav [aria-current],
 nav [aria-current]:hover {
   background: var(--tint);
   color: var(--primary);
-  font-weight: 750;
+  font-weight: 650;
 }
 nav [aria-current] svg {
   stroke-width: 2.15;
@@ -153,9 +160,12 @@ nav [aria-current] svg {
   border-radius: 50%;
   flex-shrink: 0;
 }
-.profile svg {
+.profile > svg {
   margin-inline-start: auto;
   width: 1rem;
+}
+.profile > span:nth-child(2) {
+  font-size: 0.9rem;
 }
 small {
   display: block;
@@ -196,20 +206,14 @@ header {
   grid-template-columns: minmax(0, 1fr);
 }
 .welcome {
-  margin: clamp(1.2rem, calc(36svh - 15.4rem), 9.2rem) auto 4rem;
+  margin: clamp(1.5rem, 11svh, 7rem) auto 4rem;
   max-width: min(46rem, calc(100% - 4.5rem));
-  text-align: center;
-}
-.fox {
-  display: block;
-  width: clamp(10rem, 24vh, 14.5rem);
-  max-width: 72%;
-  margin: auto;
+  text-align: start;
 }
 h1,
 h2 {
-  font: 500 2.25rem/1.2 var(--serif);
-  letter-spacing: -0.038em;
+  font: 650 2.1rem/1.2 var(--head);
+  letter-spacing: -0.022em;
   color: var(--text);
   overflow-wrap: anywhere;
 }
@@ -221,15 +225,12 @@ h2 {
   font-size: clamp(2.25rem, 3.1vw, 2.92rem);
   margin: 0.9rem 0 1.85rem;
   color: var(--primary);
-  font-weight: 520;
 }
 .composer {
   background: var(--surface);
-  box-shadow:
-    0 8px 25px #10281c0a,
-    0 2px 4px #10281c08;
-  border: 1px solid color-mix(in srgb, var(--border) 82%, var(--muted));
-  border-radius: 22px;
+  box-shadow: 0 1px 3px #10281c0f;
+  border: 1px solid var(--control);
+  border-radius: 12px;
   padding: 0.5rem 0.8rem 0.8rem;
   text-align: start;
 }
@@ -240,7 +241,7 @@ h2 {
 textarea {
   border: 0;
   resize: vertical;
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 0.8rem;
   background: transparent;
   display: block;
@@ -361,7 +362,7 @@ option {
   place-items: center;
   width: 2.2rem;
   height: 2.2rem;
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--tint);
   color: var(--primary);
   flex-shrink: 0;
@@ -381,7 +382,7 @@ option {
   color: var(--muted);
 }
 .c3 {
-  background: color-mix(in srgb, var(--gold) 20%, var(--canvas));
+  background: color-mix(in srgb, var(--warning) 12%, var(--canvas));
   color: var(--warning);
 }
 dialog {
@@ -394,7 +395,7 @@ dialog {
   width: min(89vw, 20rem);
 }
 dialog::backdrop {
-  background: #101d1859;
+  background: #11151280;
 }
 .content,
 .notice {
@@ -405,7 +406,7 @@ dialog::backdrop {
 .notice {
   background: var(--soft);
   padding: 0.35rem 0.7rem;
-  border-radius: 10px;
+  border-radius: 8px;
   margin: 1rem auto;
   color: var(--maroon);
   font-size: 0.92rem;
@@ -432,7 +433,7 @@ form input,
 form textarea,
 form select,
 .row select {
-  border: 1px solid color-mix(in srgb, var(--muted) 65%, var(--surface));
+  border: 1px solid var(--control);
   background: var(--surface);
 }
 .chip {
@@ -487,7 +488,7 @@ form,
 pre {
   padding: 1.35rem;
   background: var(--surface);
-  border-radius: 16px;
+  border-radius: 12px;
   border: 1px solid var(--border);
   margin: 1.2rem 0;
 }
@@ -528,7 +529,7 @@ video {
   max-width: 100%;
   max-height: 50vh;
   margin: auto;
-  border-radius: 10px;
+  border-radius: 8px;
 }
 pre {
   white-space: pre-wrap;
@@ -539,9 +540,11 @@ li {
   padding: 0.4rem;
 }
 .locked {
-  width: min(92%, 26rem);
-  margin: 15vh auto;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
 }
+label.reveal,
 form label.reveal {
   display: flex;
   align-items: center;
@@ -549,14 +552,14 @@ form label.reveal {
   min-height: 44px;
   color: var(--muted);
 }
-form label.reveal input {
+label.reveal input {
   flex-shrink: 0;
   width: 1.25rem;
   height: 1.25rem;
   padding: 0;
   accent-color: var(--primary);
 }
-[dir="rtl"] .profile svg,
+[dir="rtl"] .profile > svg,
 [dir="rtl"] .link svg {
   transform: scaleX(-1);
 }
@@ -564,7 +567,7 @@ form label.reveal input {
   margin-top: 1.6rem;
   text-align: start;
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: 12px;
   padding: 0.4rem 0.9rem 0.8rem;
   background: color-mix(in srgb, var(--surface) 70%, var(--canvas));
 }
@@ -592,13 +595,13 @@ form label.reveal input {
   align-items: baseline;
   min-height: 44px;
   padding: 0.5rem 0.85rem;
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--tint);
   color: var(--text);
   font-size: 0.92rem;
 }
 .stat strong {
-  font: 600 1.25rem/1 var(--serif);
+  font: 600 1.25rem/1 var(--head);
   color: var(--primary);
 }
 .stat.streak svg {
@@ -617,15 +620,15 @@ form label.reveal input {
   min-height: 3.6rem;
   margin: 0.2rem 0 0.4rem;
   padding: 0.55rem 0.6rem;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--soft);
   color: var(--text);
   font-weight: 650;
 }
 .today .recap small {
   display: block;
-  font-weight: 450;
-  color: var(--muted);
+  font-weight: 400;
+  color: color-mix(in srgb, var(--text) 55%, var(--muted));
   font-size: 0.85rem;
 }
 .today .recap > svg:last-child {
@@ -672,7 +675,7 @@ form label.reveal input {
 .markdown {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 12px;
   padding: 0.4rem 1.1rem 0.8rem;
   margin: 0.8rem 0;
   line-height: 1.6;
@@ -719,7 +722,7 @@ form label.reveal input {
   overflow-x: auto;
   margin: 0.8rem 0;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 .tablewrap table {
   border-collapse: collapse;
@@ -741,7 +744,7 @@ form label.reveal input {
   width: 100%;
   height: min(70vh, 34rem);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 8px;
   background: #fff;
   margin: 0.8rem 0;
 }
@@ -798,8 +801,8 @@ form label.reveal input {
   gap: 0.5rem;
   margin: 1rem 0 0.2rem;
   padding-inline: 0.8rem;
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
   background: var(--surface);
 }
 .search svg {
@@ -816,7 +819,11 @@ form label.reveal input {
   font-size: 1rem;
 }
 .search:focus-within {
-  border-color: var(--primary);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 2px var(--focus);
+}
+.search input:focus-visible {
+  outline: none;
 }
 .staffnext .actions {
   flex-wrap: wrap;
@@ -836,7 +843,7 @@ a.export {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  border-radius: 12px;
+  border-radius: 8px;
   color: var(--text);
   text-decoration: none;
 }
@@ -881,8 +888,8 @@ a.export {
 .title > svg {
   width: 0.95rem;
   height: 0.95rem;
-  fill: var(--gold);
-  color: var(--gold);
+  fill: var(--warning);
+  color: var(--warning);
   margin-inline-end: 0.35rem;
   vertical-align: -0.1rem;
 }
@@ -894,6 +901,13 @@ a.export {
   flex-wrap: wrap;
   gap: 0.5rem;
   margin: 0.8rem 0;
+}
+.toc {
+  flex-direction: row;
+}
+label.row > span {
+  flex: 1;
+  min-width: 12ch;
 }
 .filters .secondary,
 .toc .chip,
@@ -917,7 +931,7 @@ a.export {
 .textactions a {
   display: inline-flex;
   align-items: center;
-  border-radius: 12px;
+  border-radius: 8px;
   color: var(--text);
   text-decoration: none;
 }
@@ -961,7 +975,8 @@ a.export {
   color: var(--muted);
 }
 .figure {
-  font: 500 2rem/1.2 var(--serif);
+  font: 650 2rem/1.2 var(--head);
+  font-variant-numeric: tabular-nums;
   margin: 0.4rem 0 1rem;
 }
 .content p.figure {
@@ -989,7 +1004,7 @@ a.export {
   background: var(--primary);
   color: var(--onPrimary);
   padding: 0.7rem 1.1rem;
-  border-radius: 10px;
+  border-radius: 8px;
 }
 .skip:focus {
   top: 0.6rem;
@@ -1013,6 +1028,190 @@ input,
 select,
 textarea {
   font-size: max(16px, 1rem) !important;
+}
+.locked .landing {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 24rem);
+  gap: clamp(1.5rem, 6vw, 5rem);
+  align-items: center;
+  width: min(66rem, calc(100% - 3rem));
+  margin: 1rem auto 2rem;
+}
+.landing h1 {
+  font-size: clamp(2.2rem, 5vw, 3.6rem);
+  font-weight: 700;
+  color: var(--primary);
+  margin: 0 0 1rem;
+}
+.landing section p {
+  font-size: 1.1rem;
+  max-width: 34rem;
+}
+.landing ul {
+  padding: 0;
+  margin: 1.4rem 0 0;
+  max-width: 34rem;
+}
+.landing li {
+  list-style: none;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+}
+.landing form h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.locked footer,
+.info footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 1rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.info > .lockup {
+  margin: 1.2rem 1.2rem 0;
+}
+.info .content {
+  margin-top: 1.5rem;
+}
+.info .content p,
+.info .content li {
+  color: var(--text);
+}
+.info .change {
+  padding-inline-start: 1.1rem;
+  margin: 0.45rem 0;
+}
+.palette {
+  width: min(38rem, calc(100% - 1.5rem));
+  margin: 12svh auto auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 0.6rem;
+}
+.palette .search {
+  margin: 0;
+}
+.palette [role="listbox"] {
+  max-height: 55svh;
+  overflow-y: auto;
+  margin-top: 0.4rem;
+}
+.palette [role="option"] {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.palette [role="option"] span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.palette [role="option"] small {
+  flex-shrink: 0;
+}
+.palette [aria-selected="true"] {
+  background: var(--tint);
+  color: var(--primary);
+}
+.review {
+  border: 1px solid var(--warning);
+  border-radius: 12px;
+  padding: 0.9rem 1.1rem;
+  margin: 1rem 0;
+}
+.review h2 {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 1.05rem;
+  margin: 0;
+  color: var(--warning);
+}
+.review p {
+  margin: 0.4rem 0;
+}
+.review ul {
+  margin: 0;
+  padding-inline-start: 1rem;
+}
+.review li {
+  padding: 0.1rem;
+}
+.estimate {
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin: 0.6rem 0.3rem;
+}
+.notice.undo {
+  background: var(--tint);
+  color: var(--text);
+}
+.destructive,
+.destructive:hover:not(:disabled) {
+  color: var(--error);
+}
+.destructive:disabled {
+  opacity: 0.55;
+}
+.qr {
+  width: 12rem;
+  max-width: 100%;
+  border-radius: 8px;
+  background: #fff;
+}
+.codes,
+code,
+.content h3 + pre {
+  font-family: var(--code);
+}
+.codes {
+  font-size: 1.05rem;
+  margin: 0.6rem 0;
+}
+.content h3 {
+  font: 650 1.05rem/1.4 var(--head);
+  margin: 1.6rem 0 0.4rem;
+}
+.row small,
+.landing li,
+.row p {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 47.99rem) {
+  .locked .landing {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    align-content: start;
+    gap: 0.8rem;
+  }
+  /* Signing in comes before the reading on a phone. */
+  .landing section {
+    display: contents;
+  }
+  .landing ul {
+    order: 1;
+    margin: 0;
+  }
+  .landing h1,
+  .landing section p {
+    margin: 0;
+  }
 }
 @media print {
   aside,
@@ -1071,11 +1270,10 @@ textarea {
     display: none;
   }
   .wordmark {
-    display: block;
+    display: flex;
     position: absolute;
     left: 50%;
     transform: translateX(-50%);
-    font-size: 1.38rem;
   }
   main {
     padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
@@ -1111,17 +1309,14 @@ textarea {
     margin-bottom: 1rem;
   }
   .welcome {
-    margin-top: clamp(0.5rem, calc(32svh - 13rem), 5.5rem);
-  }
-  .fox {
-    width: clamp(7.3rem, 19svh, 10.5rem);
+    margin-top: clamp(0.8rem, 5svh, 3rem);
   }
   .welcome h1 {
     font-size: clamp(1.54rem, 6.8vw, 2.2rem);
     margin: 0.85rem 0 1.4rem;
   }
   .composer {
-    border-radius: 18px;
+    border-radius: 12px;
     padding: 0.25rem 0.55rem 0.55rem;
   }
   .composer textarea {
@@ -1194,7 +1389,6 @@ textarea {
   .wordmark {
     position: static;
     transform: none;
-    font-size: 1.12rem;
     margin: auto;
   }
   header {

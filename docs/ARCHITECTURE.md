@@ -24,4 +24,4 @@ Web uses local text drafts and a versioned service worker that excludes API resp
 
 ## Boundaries still open
 
-Hermes discovery, status and stop methods target an isolated loopback server. Dispatch requires verified metering and is deliberately unavailable. No generalized code execution, browsing, autonomous research, cross-device notifications, public tenants, payment processor, or production release. A user must connect existing Letsngoffice authentication, verify infrastructure and complete the release gates before external use.
+Hermes discovery, status and stop methods target an isolated loopback server. Dispatch requires verified metering and is deliberately unavailable. No generalized code execution, browsing, autonomous research, cross-device notifications, public tenants, payment processor, or production release. A user must connect their own authentication, verify infrastructure and complete the release gates before external use.

@@ -1,13 +1,23 @@
-const cacheName = "devanira-ui-v4";
+const cacheName = "devanira-ui-v5";
 self.addEventListener("install", (event) =>
   event.waitUntil(
-    caches
-      .open(cacheName)
-      .then((cache) => cache.addAll(["/", "/fox.svg", "/mark.svg"])),
+    caches.open(cacheName).then((cache) => cache.addAll(["/", "/favicon.svg"])),
   ),
 );
 self.addEventListener("activate", (event) =>
-  event.waitUntil(self.clients.claim()),
+  // Old versions of the interface are not kept.
+  event.waitUntil(
+    caches
+      .keys()
+      .then((names) =>
+        Promise.all(
+          names
+            .filter((n) => n.startsWith("devanira-ui-") && n !== cacheName)
+            .map((n) => caches.delete(n)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  ),
 );
 self.addEventListener("fetch", (event) => {
   const u = new URL(event.request.url);
@@ -15,7 +25,7 @@ self.addEventListener("fetch", (event) => {
     u.origin !== location.origin ||
     event.request.method !== "GET" ||
     (!u.pathname.startsWith("/_next/static/") &&
-      !["/", "/fox.svg", "/mark.svg"].includes(u.pathname)) ||
+      !["/", "/favicon.svg"].includes(u.pathname)) ||
     u.search
   )
     return;

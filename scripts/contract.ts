@@ -1,8 +1,10 @@
 import { writeFileSync } from "node:fs";
 import { z } from "zod";
 import { collections, request } from "../lib/contracts";
+import { signInput } from "../lib/auth";
 import { anyDevice } from "../lib/push";
-import { configInput } from "../lib/gateway";
+import { configInput, estimateInput } from "../lib/gateway";
+import { eraseInput, feedbackInput, retentionInput } from "../lib/privacy";
 import { profileInput } from "../lib/office";
 import { items as archiveItems } from "../lib/archive";
 import manifest from "../package.json";
@@ -78,6 +80,29 @@ add("get", "profile");
 add("post", "profile", 200, profileInput);
 add("post", "tasks/{id}/rate", 200, z.object({ good: z.boolean() }));
 add("post", "tasks/{id}/pin", 200, z.object({ pinned: z.boolean() }));
+add("post", "session", 200, signInput);
+add("delete", "session");
+add("post", "gateway/estimate", 200, estimateInput);
+add("get", "security");
+add("get", "security/log");
+add("post", "security/authenticator", 200, z.object({ token: z.string() }));
+add("post", "security/enable", 200, z.object({ code: z.string() }));
+add("post", "security/disable", 200, z.object({ code: z.string() }));
+add("post", "security/erase", 200, eraseInput);
+add("get", "security/retention");
+add("post", "security/retention", 200, retentionInput);
+add("delete", "sessions");
+add("delete", "sessions/{id}");
+add("get", "search");
+add("get", "feedback");
+add("post", "feedback", 201, feedbackInput);
+add("delete", "tasks/{id}");
+add(
+  "post",
+  "memory/{id}",
+  200,
+  z.object({ version: z.number().int(), note: z.string().min(1).max(500) }),
+);
 add("get", "archive");
 add("post", "archive", 201, archiveItems);
 add("post", "archive/settings", 200, z.object({ useForAi: z.boolean() }));
@@ -110,10 +135,12 @@ writeFileSync(
     2,
   ) + "\n",
 );
-const endpoints = ["tasks", "artifacts"].map((name) => [
+const endpoints = ["session", "tasks", "artifacts"].map((name) => [
   name,
   Object.keys(operations).find((path) => path === prefix + "/" + name),
 ]);
+for (const [name, path] of endpoints)
+  if (!path) throw Error("No route for " + name);
 writeFileSync(
   "mobile/lib/routes.dart",
   "abstract final class Routes {\n" +

@@ -56,8 +56,13 @@ export async function enqueue(q: Tx, owner: string, input: unknown) {
   if (!same) throw new Problem("Request ID already used", 409);
   return same.id as string;
 }
+// Open work the queue accepts before asking the owner to wait.
+const backlog = 100;
 export async function create(owner: string, input: unknown) {
   const sql = await migrate();
+  const [{ n }] =
+    await sql`select count(*)::int as n from tasks where owner=${owner} and state in ('queued','planning','running','validating')`;
+  if (n >= backlog) throw new Problem("Queue full", 429);
   return sql.begin((q) => enqueue(q, owner, input));
 }
 const active = ["queued", "planning", "running", "validating"];
@@ -65,7 +70,7 @@ export async function transition(owner: string, id: string, action: string) {
   const sql = await migrate();
   return sql.begin(async (q) => {
     const [task] =
-      await q`select state from tasks where owner=${owner} and id=${id} for update`;
+      await q`select state from tasks where owner=${owner} and id=${id} and not erased for update`;
     if (!task) throw new Problem("Not found", 404);
     const allowed: Record<string, [string[], string]> = {
       pause: [active, "paused"],
@@ -83,7 +88,7 @@ export async function transition(owner: string, id: string, action: string) {
 export async function snapshot(owner: string) {
   const sql = await migrate();
   const tasks =
-    await sql`select id,prompt,kind,state,detail,mode,project,role,source,pinned,created from tasks where owner=${owner} order by pinned desc, created desc limit 100`;
+    await sql`select id,prompt,kind,state,detail,mode,project,role,source,pinned,created from tasks where owner=${owner} and not erased order by pinned desc, created desc limit 100`;
   const files =
     await sql`select id,task,name,created,mime from files where owner=${owner} order by created desc limit 250`;
   const rows =

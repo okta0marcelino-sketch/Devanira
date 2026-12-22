@@ -37,7 +37,8 @@ import {
   Plus,
   TriangleAlert,
   Info,
-  Sparkles,
+  ShieldAlert,
+  LayoutGrid,
   Bell,
   Flame,
   Share2,
@@ -59,6 +60,14 @@ import {
 } from "lucide-react";
 import type { Entry, FileInfo, Snapshot, Task } from "../lib/contracts";
 import { labels, examples } from "./strings";
+import { api, signIn, url } from "./api";
+import { Symbol, Wordmark } from "./brand";
+import { Estimate } from "./estimate";
+import { ExportButtons } from "./exports";
+import { accepted, extract } from "./extract";
+import { CommandPalette } from "./palette";
+import { DataSettings, Feedback, SecuritySettings } from "./security";
+import { Landing } from "./landing";
 import { parseExport, type ArchiveItem } from "../lib/archive-parse";
 const nav = {
   home: House,
@@ -75,36 +84,14 @@ const nav = {
 const pages = Object.keys(nav);
 const icons = [ListChecks, ImageIcon, CodeXml, FileText, Table2, Clapperboard];
 const terminal = ["completed", "failed", "cancelled", "blocked", "paused"];
-const url = "/api/v1/";
+// Simple view keeps the everyday pages; Advanced adds building and automation.
+const simplePages = ["home", "office", "tasks", "files", "settings"];
 type Detail = Task & {
   events: { seq: string; state: string; detail: string; created: string }[];
   files: FileInfo[];
   cost?: { spent: number; held: number };
   rating?: number | null;
 };
-async function api(
-  path: string,
-  body?: unknown,
-  method = body ? "POST" : "GET",
-) {
-  const response = await fetch(url + path, {
-    method,
-    cache: "no-store",
-    headers: { "Content-Type": "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!response.ok)
-    throw Error(
-      response.status === 401
-        ? "signIn"
-        : response.status >= 500
-          ? "offline"
-          : response.status === 404
-            ? "notFound"
-            : "error",
-    );
-  return response.json();
-}
 function submit(fn: (data: FormData) => void) {
   return (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -333,10 +320,12 @@ function CopyButton({
 }
 function Preview({
   id,
+  name,
   mime,
   t,
 }: {
   id: string;
+  name: string;
   mime: string;
   t: (k: string) => string;
 }) {
@@ -353,6 +342,13 @@ function Preview({
       <>
         <Markdown text={text} id={id} />
         <TextActions text={text} t={t} />
+        <ExportButtons
+          id={id}
+          name={name}
+          text
+          table={/^\s*\|.*\|\s*$/m.test(text)}
+          t={t}
+        />
       </>
     );
   if (mime === "text/csv") {
@@ -386,6 +382,7 @@ function Preview({
           t={t}
           label="copyTable"
         />
+        <ExportButtons id={id} name={name} text={false} table t={t} />
       </>
     );
   }
@@ -408,6 +405,9 @@ type KilatinModel = {
   output: number;
 };
 type KilatinConfig = {
+  smart?: string;
+  backup?: string;
+  dailyCents?: number;
   enabled: boolean;
   keyHint: string;
   model: string;
@@ -463,6 +463,9 @@ function KilatinSettings({
           enabled: f.get("enabled") === "on",
           key: String(f.get("key") ?? "").trim(),
           model: String(f.get("model") ?? ""),
+          smart: String(f.get("smart") ?? ""),
+          backup: String(f.get("backup") ?? ""),
+          dailyCents: Math.round(Number(f.get("daily")) * 100),
           idrPerUsd: Number(f.get("idrPerUsd")),
           settle: f.get("settle") === "on",
         }),
@@ -546,6 +549,38 @@ function KilatinSettings({
                 </option>
               ))}
             </select>
+          </label>
+          {(["smart", "backup"] as const).map((k) => (
+            <label key={k}>
+              {t("ai_" + k)}
+              <select
+                name={k}
+                key={k + (config?.[k] ?? "") + models.length}
+                defaultValue={config?.[k] ?? ""}
+              >
+                <option value="">{t("aiNone")}</option>
+                {models.map((m) => (
+                  <option key={m.name} value={m.name}>
+                    {m.label} · Rp{idr(m.input)} / Rp{idr(m.output)}
+                  </option>
+                ))}
+              </select>
+              <small>{t("aiAbout_" + k)}</small>
+            </label>
+          ))}
+          <label>
+            {t("aiDaily")}
+            <input
+              name="daily"
+              type="number"
+              inputMode="decimal"
+              min={0.01}
+              max={5}
+              step={0.01}
+              required
+              key={"daily" + (config?.dailyCents ?? "")}
+              defaultValue={(config?.dailyCents ?? 500) / 100}
+            />
           </label>
           <label>
             {t("aiRate")}
@@ -863,7 +898,13 @@ export default function Workspace() {
     slim = narrow === "1",
     [textSize, setTextSize] = usePref("textsize", ""),
     [shortcuts, setShortcuts] = usePref("shortcuts", "on"),
-    [started, setStarted] = usePref("started", "");
+    [started, setStarted] = usePref("started", ""),
+    [view, setView] = usePref("view", ""),
+    [saver, setSaver] = usePref("saver", "");
+  const [palette, setPalette] = useState(false),
+    [codeNeeded, setCodeNeeded] = useState(false),
+    [correcting, setCorrecting] = useState(""),
+    [undo, setUndo] = useState<() => Promise<unknown>>();
   const [online, setOnline] = useState(true),
     [filter, setFilter] = useState(""),
     [install, setInstall] = useState<{ prompt: () => Promise<unknown> }>(),
@@ -920,6 +961,7 @@ export default function Workspace() {
       return rtf.format(Math.trunc(seconds / 86400), "day");
     return date(s);
   };
+  const shown = view === "simple" ? simplePages : pages;
   const report = useCallback((e: unknown) => {
     if (e instanceof Error && e.message === "signIn") lock(true);
     msg(
@@ -973,6 +1015,14 @@ export default function Workspace() {
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
   }, [theme]);
+  // Someone who already works here keeps every page; a new workspace starts simple.
+  const loaded = !!store,
+    used = !!store && store.tasks.length + store.agents.length > 0;
+  useEffect(() => {
+    if (loaded && !localStorage.getItem("view"))
+      setView(used ? "advanced" : "simple");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded]);
   useEffect(() => {
     document.documentElement.lang = language;
     document.documentElement.dir = dir;
@@ -1036,7 +1086,7 @@ export default function Workspace() {
       window.removeEventListener("appinstalled", done);
     };
   }, []);
-  // "/" writes a new task, Ctrl or Cmd+K searches. Can be turned off in Settings.
+  // "/" writes a new task, Ctrl or Cmd+K searches everything. Can be turned off in Settings.
   useEffect(() => {
     if (shortcuts !== "on") return;
     const press = (e: KeyboardEvent) => {
@@ -1047,14 +1097,13 @@ export default function Workspace() {
       const write = e.key === "/" && !typing && !e.ctrlKey && !e.metaKey;
       if ((!search && !write) || document.querySelector("dialog[open]")) return;
       e.preventDefault();
+      if (search) return setPalette(true);
       const field = () =>
-        document.querySelector<HTMLElement>(
-          search ? ".search input" : ".composer textarea",
-        );
+        document.querySelector<HTMLElement>(".composer textarea");
       // Already on screen: focus at once. Otherwise wait for the page to open.
       const now = field();
       if (now?.offsetParent) return now.focus();
-      location.hash = search ? "tasks" : "home";
+      location.hash = "home";
       let tries = 0;
       const wait = setInterval(() => {
         const next = field();
@@ -1083,13 +1132,13 @@ export default function Workspace() {
       }
     };
     events.onmessage = update;
-    const timer = setInterval(update, 6500);
+    const timer = setInterval(update, saver ? 20000 : 6500);
     return () => {
       active = false;
       events.close();
       clearInterval(timer);
     };
-  }, [taskId, state, refresh, report]);
+  }, [taskId, state, refresh, report, saver]);
   useEffect(() => {
     if (drawer) menu.current?.showModal();
     else menu.current?.close();
@@ -1097,6 +1146,7 @@ export default function Workspace() {
   function go(next: string) {
     setDrawer(false);
     if (message !== "signIn") msg("");
+    setUndo(undefined);
     if (location.hash === "#" + next)
       window.dispatchEvent(new Event("hashchange"));
     else location.hash = next;
@@ -1180,18 +1230,19 @@ export default function Workspace() {
   }
   function attach(f?: File) {
     if (!f) return;
-    if (f.size > 32000 || !f.size || !/[.](txt|md|csv)$/i.test(f.name)) {
-      msg("fileError");
-      return;
-    }
-    f.arrayBuffer()
-      .then((b) => {
-        const text = new TextDecoder("utf-8", { fatal: true }).decode(b);
-        if (text.includes("\0")) throw Error();
-        setUpload({ name: f.name, text });
-        msg("");
+    msg("fileReading");
+    extract(f)
+      .then(({ name, text, cut }) => {
+        setUpload({ name, text });
+        msg(cut ? "fileCut" : "");
       })
-      .catch(() => msg("fileError"));
+      .catch((e) =>
+        msg(
+          e instanceof Error && Object.hasOwn(labels, e.message)
+            ? e.message
+            : "fileError",
+        ),
+      );
   }
   function button(
     label: string,
@@ -1215,28 +1266,41 @@ export default function Workspace() {
     return (
       <>
         <div className="brand">
-          <img src="/mark.svg" width="38" height="38" alt="" />
-          Devanira{drawer && button("close", <X />, () => setDrawer(false))}
+          <Symbol size={28} />
+          <Wordmark height={20} />
+          {drawer && button("close", <X />, () => setDrawer(false))}
         </div>
         <nav aria-label={t("workspace")}>
-          {Object.entries(nav).map(([k, Icon], i) => (
-            <Fragment key={k}>
-              {i === 4 && <div className="groupLabel">{t("workspace")}</div>}
-              {i === 8 && <div className="push" />}
-              <button
-                aria-current={k === page ? "page" : undefined}
-                onClick={() => go(k)}
-              >
-                <Icon />
-                {t(k)}
-              </button>
-            </Fragment>
-          ))}
+          {shown.map((k) => {
+            const Icon = nav[k as keyof typeof nav];
+            return (
+              <Fragment key={k}>
+                {k === "agents" && (
+                  <div className="groupLabel">{t("workspace")}</div>
+                )}
+                {k === (view === "simple" ? "settings" : "usage") && (
+                  <div className="push" />
+                )}
+                <button
+                  aria-current={k === page ? "page" : undefined}
+                  onClick={() => go(k)}
+                >
+                  <Icon />
+                  {t(k)}
+                </button>
+              </Fragment>
+            );
+          })}
         </nav>
         <button className="profile" onClick={() => go("settings")}>
-          <span className="avatar">O</span>
+          <span className="avatar">
+            <LayoutGrid aria-hidden />
+          </span>
           <span>
-            Okta<small>{t("personal")}</small>
+            {t("myWorkspace")}
+            <small>
+              {t(view === "simple" ? "viewSimple" : "viewAdvanced")}
+            </small>
           </span>
           <ChevronRight />
         </button>
@@ -1246,7 +1310,6 @@ export default function Workspace() {
   function home() {
     return (
       <section className="welcome">
-        <img className="fox" src="/fox.svg" alt="" />
         <h1 dir="auto">{t("question")}</h1>
         <div
           className="composer"
@@ -1294,7 +1357,7 @@ export default function Workspace() {
             <input
               hidden
               type="file"
-              accept=".txt,.csv,.md"
+              accept={accepted}
               ref={file}
               onChange={(e) => {
                 attach(e.target.files?.[0]);
@@ -1338,6 +1401,15 @@ export default function Workspace() {
         {recording && <p role="status">{t("listen")}</p>}
         {(mode === "expert" ||
           (store?.gateway?.open && mode !== "economy")) && <p>{aiNote()}</p>}
+        {store?.gateway?.open && mode !== "economy" && (
+          <Estimate
+            prompt={draft}
+            attachment={upload?.text ?? null}
+            mode={mode}
+            label={t("estimate")}
+            money={money}
+          />
+        )}
         {project && (
           <button className="chip" onClick={() => setProject("")}>
             <FolderClosed />
@@ -1348,36 +1420,39 @@ export default function Workspace() {
         {store && start(store)}
         {store && today(store)}
         {store && recent(store)}
-        <div className="suggest">
-          <div className="subhead">
-            {t("examples")}
-            {button("refresh", <RefreshCw />, () =>
-              setOffset((offset + 2) % 6),
-            )}
+        {/* Waits for the rest, so nothing jumps while the page is being used. */}
+        {(store || message) && (
+          <div className="suggest">
+            <div className="subhead">
+              {t("examples")}
+              {button("refresh", <RefreshCw />, () =>
+                setOffset((offset + 2) % 6),
+              )}
+            </div>
+            <div className="examples">
+              {[0, 1, 2, 3].map((i) => {
+                const n = (i + offset) % 6,
+                  Icon = icons[n];
+                return (
+                  <button
+                    key={n}
+                    onClick={() => {
+                      write(examples[n][lang + 3]);
+                      setMode("auto");
+                      input.current?.focus();
+                    }}
+                  >
+                    <span className={"tile c" + n}>
+                      <Icon />
+                    </span>
+                    {examples[n][lang + 1]}
+                    <ArrowUpRight />
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <div className="examples">
-            {[0, 1, 2, 3].map((i) => {
-              const n = (i + offset) % 6,
-                Icon = icons[n];
-              return (
-                <button
-                  key={n}
-                  onClick={() => {
-                    write(examples[n][lang + 3]);
-                    setMode("auto");
-                    input.current?.focus();
-                  }}
-                >
-                  <span className={"tile c" + n}>
-                    <Icon />
-                  </span>
-                  {examples[n][lang + 1]}
-                  <ArrowUpRight />
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        )}
       </section>
     );
   }
@@ -1576,7 +1651,6 @@ export default function Workspace() {
             disabled={busy}
             onClick={() => send(t("brief"), "brief", true)}
           >
-            <Sparkles />
             {t("briefNow")}
           </button>
         </div>
@@ -1682,18 +1756,35 @@ export default function Workspace() {
       URL.revokeObjectURL(a.href);
     });
   }
+  // With data saver on, a picture loads only when it is opened.
+  const light = (media: ReactNode) =>
+    saver ? (
+      <details>
+        <summary>{t("showImage")}</summary>
+        {media}
+      </details>
+    ) : (
+      media
+    );
   function files(list: FileInfo[], preview = false) {
     return list.map((f) => (
       <div className="file" key={f.id}>
-        {preview && f.mime === "image/png" && (
-          <img
-            className="preview"
-            src={url + "artifacts/" + f.id + "?preview"}
-            alt={t(f.name === "recap.png" ? "recapAlt" : "poster")}
-          />
-        )}
+        {preview &&
+          f.mime === "image/png" &&
+          light(
+            <img
+              className="preview"
+              loading={saver ? "lazy" : undefined}
+              src={url + "artifacts/" + f.id + "?preview"}
+              alt={t(f.name === "recap.png" ? "recapAlt" : "poster")}
+            />,
+          )}
         {preview && f.mime === "video/mp4" && (
-          <video controls src={url + "artifacts/" + f.id + "?preview"} />
+          <video
+            controls
+            preload={saver ? "none" : "metadata"}
+            src={url + "artifacts/" + f.id + "?preview"}
+          />
         )}
         {preview && f.mime === "image/svg+xml" && f.name !== "poster.svg" && (
           <img
@@ -1705,7 +1796,7 @@ export default function Workspace() {
         {preview &&
           ["text/markdown", "text/plain", "text/csv", "text/html"].includes(
             f.mime,
-          ) && <Preview id={f.id} mime={f.mime} t={t} />}
+          ) && <Preview id={f.id} name={f.name} mime={f.mime} t={t} />}
         <a className="row" download href={url + "artifacts/" + f.id}>
           <FileText />
           <span>
@@ -1758,7 +1849,7 @@ export default function Workspace() {
       ["pinned", t("favorite")],
       ["blocked", t("blocked")],
       ["completed", t("completed")],
-      ...["it", "cs", "marketing", "qa"]
+      ...["it", "cs", "marketing", "qa", "office", "dev"]
         .filter((r) => data.tasks.some((x) => x.role === r))
         .map((r) => [r, t("staff_" + r)]),
     ];
@@ -1934,6 +2025,22 @@ export default function Workspace() {
             </button>
           ))}
         </div>
+        {!!task.review?.length && (
+          <section className="review" aria-labelledby="review">
+            <h2 id="review">
+              <ShieldAlert aria-hidden />
+              {t("reviewTitle")}
+            </h2>
+            <p>{t("reviewAbout")}</p>
+            <ul>
+              {task.review.map((r) => (
+                <li key={r.value}>
+                  {t("review_" + r.kind)}: <strong>{r.value}</strong>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {files(task.files, true)}
         {task.role && task.state === "completed" && (
           <section className="staffnext">
@@ -2000,6 +2107,23 @@ export default function Workspace() {
             </li>
           ))}
         </ol>
+        {terminal.includes(task.state) && (
+          <button
+            className="link destructive"
+            disabled={busy}
+            onClick={() =>
+              confirm(t("deleteTaskAsk")) &&
+              perform(async () => {
+                await api("tasks/" + task.id, {}, "DELETE");
+                await refresh();
+                go("tasks");
+              })
+            }
+          >
+            <Trash2 />
+            {t("deleteTask")}
+          </button>
+        )}
         <p>
           {t("cost")} · {money(task.cost?.spent ?? 0)}
           {task.cost?.held
@@ -2018,8 +2142,27 @@ export default function Workspace() {
     }
     function remove(collection: string, e: Entry) {
       return button("delete", <Trash2 />, () => {
-        if (confirm(t("confirm")))
-          mutate(collection + "/" + e.id, {}, "DELETE");
+        if (!confirm(t("confirm"))) return;
+        const { note, project, routine, agent, when, zone, repeat, language } =
+          e.data as Record<string, unknown>;
+        const again =
+          collection === "memory"
+            ? { note, project: project ?? null }
+            : collection === "automations" &&
+                Date.parse(String(when)) > Date.now()
+              ? {
+                  ...(routine ? { routine } : { agent }),
+                  when,
+                  zone,
+                  repeat,
+                  language,
+                }
+              : null;
+        perform(async () => {
+          await api(collection + "/" + e.id, {}, "DELETE");
+          setUndo(again ? () => () => api(collection, again) : undefined);
+          await refresh();
+        });
       });
     }
     function projectList() {
@@ -2054,6 +2197,8 @@ export default function Workspace() {
           ["cs", Headset],
           ["marketing", Megaphone],
           ["qa", FlaskConical],
+          ["office", FileText],
+          ["dev", CodeXml],
         ] as const;
         return (
           <>
@@ -2515,6 +2660,8 @@ export default function Workspace() {
           <>
             <nav className="toc" aria-label={t("tocLabel")}>
               {[
+                "securityTitle",
+                "dataTitle",
                 "statusTitle",
                 "installTitle",
                 "profileTitle",
@@ -2537,6 +2684,20 @@ export default function Workspace() {
                 </button>
               ))}
             </nav>
+            <label className="row">
+              <span>
+                {t("viewLabel")}
+                <small>{t("viewAbout")}</small>
+              </span>
+              <select
+                name="view"
+                value={view || "advanced"}
+                onChange={(e) => setView(e.target.value)}
+              >
+                <option value="simple">{t("viewSimple")}</option>
+                <option value="advanced">{t("viewAdvanced")}</option>
+              </select>
+            </label>
             <label className="row">
               {t("textSize")}
               <select
@@ -2584,12 +2745,29 @@ export default function Workspace() {
               />
               {t("shortcutsLabel")}
             </label>
+            <label className="reveal">
+              <input
+                type="checkbox"
+                checked={saver === "1"}
+                onChange={(e) => setSaver(e.target.checked ? "1" : "")}
+              />
+              {t("saverLabel")}
+            </label>
+            <h2 id="s-securityTitle" tabIndex={-1}>
+              {t("securityTitle")}
+            </h2>
+            <SecuritySettings t={t} date={date} local={data.local} />
+            <h2 id="s-dataTitle" tabIndex={-1}>
+              {t("dataTitle")}
+            </h2>
+            <DataSettings t={t} />
             <h2 id="s-statusTitle" tabIndex={-1}>
               {t("statusTitle")}
             </h2>
             <SystemStatus t={t} ai={data.gateway} />
             <p>
-              {t("version")} {process.env.APP_VERSION}
+              {t("version")} {process.env.APP_VERSION} ·{" "}
+              <a href="/changelog">{t("changelog")}</a>
             </p>
             <h2 id="s-installTitle" tabIndex={-1}>
               {t("installTitle")}
@@ -2655,18 +2833,53 @@ export default function Workspace() {
               {field("note", 500)}
               <button className="primary">{t("add")}</button>
             </form>
-            {data.memory.map((e) => (
-              <div key={e.id} className="row">
-                <span>
-                  {e.data.note}
-                  <small>
-                    {data.projects.find((p) => p.id === e.data.project)?.data
-                      .name || t("all")}
-                  </small>
-                </span>
-                {remove("memory", e)}
-              </div>
-            ))}
+            {data.memory.map((e) =>
+              correcting === e.id ? (
+                <form
+                  key={e.id}
+                  onSubmit={submit((f) =>
+                    perform(async () => {
+                      await api("memory/" + e.id, {
+                        version: e.version,
+                        note: String(f.get("note")),
+                      });
+                      setCorrecting("");
+                      await refresh();
+                    }),
+                  )}
+                >
+                  {field("note", 500, e.data.note)}
+                  <div className="actions">
+                    <button className="primary">{t("saveNote")}</button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => setCorrecting("")}
+                    >
+                      {t("cancel")}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div key={e.id} className="row">
+                  <span className="title">
+                    {e.data.note}
+                    <small>
+                      {data.projects.find((p) => p.id === e.data.project)?.data
+                        .name || t("all")}
+                    </small>
+                  </span>
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => setCorrecting(e.id)}
+                  >
+                    {t("editNote")}
+                  </button>
+                  {remove("memory", e)}
+                </div>
+              ),
+            )}
             {!data.local && (
               <button
                 className="secondary"
@@ -2695,6 +2908,24 @@ export default function Workspace() {
                 <p>{t("faqA" + n)}</p>
               </details>
             ))}
+            <h2>{t("reportTitle")}</h2>
+            <Feedback
+              t={t}
+              date={date}
+              about={
+                typeof navigator === "undefined"
+                  ? ""
+                  : `v${process.env.APP_VERSION} · ${navigator.userAgent}`.slice(
+                      0,
+                      600,
+                    )
+              }
+            />
+            <p>
+              <a href="/privacy">{t("privacy")}</a> ·{" "}
+              <a href="/terms">{t("terms")}</a> ·{" "}
+              <a href="/changelog">{t("changelog")}</a>
+            </p>
             <h2>{t("examples")}</h2>
             {examples.map((e, i) => (
               <button
@@ -2719,29 +2950,25 @@ export default function Workspace() {
   );
   if (locked)
     return (
-      <main className="locked">
+      <Landing t={t} language={language} setLanguage={setLanguage}>
         <title>Devanira</title>
         <form
           onSubmit={submit((f) =>
             perform(async () => {
-              try {
-                // Pasted keys often carry a trailing space or line break.
-                await api("session", {
-                  token: String(f.get("key") ?? "").trim(),
-                });
-              } catch (e) {
-                // A 401 here means the key did not match; say so instead of
-                // silently showing the same form again.
-                throw e instanceof Error && e.message === "signIn"
-                  ? Error("wrongKey")
-                  : e;
-              }
+              // Pasted keys often carry a trailing space or line break.
+              const problem = await signIn(
+                String(f.get("key") ?? "").trim(),
+                String(f.get("code") ?? "").trim(),
+              );
+              if (["codeNeeded", "codeWrong"].includes(problem))
+                setCodeNeeded(true);
+              if (problem) return msg(problem);
+              setCodeNeeded(false);
               await load();
             }),
           )}
         >
-          <img width="54" src="/mark.svg" alt="" />
-          <h1>Devanira</h1>
+          <h2>{t("signInTitle")}</h2>
           {message && message !== "signIn" && <p role="alert">{t(message)}</p>}
           <label>
             {t("key")}
@@ -2755,6 +2982,19 @@ export default function Workspace() {
               required
             />
           </label>
+          {codeNeeded && (
+            <label>
+              {t("codeLabel")}
+              <input
+                name="code"
+                required
+                autoFocus
+                autoComplete="one-time-code"
+                autoCapitalize="characters"
+                maxLength={40}
+              />
+            </label>
+          )}
           <label className="reveal">
             <input
               type="checkbox"
@@ -2763,9 +3003,11 @@ export default function Workspace() {
             />
             {t("showKey")}
           </label>
-          <button className="primary">{t("signIn")}</button>
+          <button className="primary" disabled={busy}>
+            {t("signIn")}
+          </button>
         </form>
-      </main>
+      </Landing>
     );
   return (
     <div className={"shell " + (slim ? "slim" : "")}>
@@ -2789,6 +3031,19 @@ export default function Workspace() {
       >
         {drawer && <div className="drawer">{navigation()}</div>}
       </dialog>
+      <CommandPalette
+        open={palette}
+        pages={[...pages, "help"]}
+        t={t}
+        onClose={() => setPalette(false)}
+        onGo={go}
+        onNew={(text) => {
+          write(text);
+          setMode("auto");
+          go("home");
+          setTimeout(() => input.current?.focus(), 50);
+        }}
+      />
       <main tabIndex={-1}>
         <header>
           {button(
@@ -2799,8 +3054,11 @@ export default function Workspace() {
           )}
           {button("menu", <Menu />, () => setDrawer(true), "icon mobile")}
           <span className="crumb">{t(page)}</span>
-          <span className="wordmark">Devanira</span>
+          <span className="wordmark">
+            <Wordmark height={17} />
+          </span>
           <span className="spacer" />
+          {button("searchAll", <Search />, () => setPalette(true))}
           {button(dark ? "light" : "dark", dark ? <Sun /> : <Moon />, () =>
             setTheme(dark ? "light" : "dark"),
           )}
@@ -2816,7 +3074,28 @@ export default function Workspace() {
           <div className="notice" role="alert">
             <Info />
             {t(message)}
-            <button onClick={load}>{t("retry")}</button>
+            {/^file|^conflict|^unsupported/.test(message) ? (
+              button("close", <X />, () => msg(""))
+            ) : (
+              <button onClick={load}>{t("retry")}</button>
+            )}
+          </div>
+        )}
+        {undo && (
+          <div className="notice undo" role="status">
+            {t("deleted")}
+            <button
+              onClick={() =>
+                perform(async () => {
+                  await undo();
+                  setUndo(undefined);
+                  await refresh();
+                })
+              }
+            >
+              {t("undo")}
+            </button>
+            {button("close", <X />, () => setUndo(undefined))}
           </div>
         )}
         {page === "home" ? (

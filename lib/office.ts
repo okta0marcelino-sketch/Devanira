@@ -100,7 +100,7 @@ export async function health() {
 export async function exportAll(owner: string) {
   const sql = await migrate();
   const tasks =
-    await sql`select id,prompt,kind,mode,role,source,rating,project,attachment,state,detail,created from tasks where owner=${owner} order by created`;
+    await sql`select id,prompt,kind,mode,role,source,rating,project,attachment,state,detail,created from tasks where owner=${owner} and not erased order by created`;
   const files = await sql`select task,name,mime,created,length(body) as bytes,
         case when mime like 'text/%' or mime='application/x-subrip' then convert_from(body,'UTF8') end as text
       from files where owner=${owner} order by created`;
@@ -108,7 +108,13 @@ export async function exportAll(owner: string) {
     await sql`select collection,id,version,data,created from records where owner=${owner} and collection<>'devices' order by created`;
   const archive =
     await sql`select source,title,created,text from archive where owner=${owner} order by added`;
+  const activity =
+    await sql`select action,subject,created,link,hash from audit where owner=${owner} order by seq`;
+  const usage =
+    await sql`select task,sku,reserved,actual,created from ledger where owner=${owner} order by created`;
   return {
+    activity,
+    usage,
     format: "devanira-export-1",
     exported: new Date().toISOString(),
     tasks,

@@ -1,6 +1,6 @@
 # Devanira · v1.1 implementation record
 
-The supplied Devanira_PRD_UIUX_Engineering_v1.1.pdf is the contract. Page 5 supersedes earlier identity references. The implementation starts with a private workspace for Okta. Letsngoffice.com is the proposed host pending access to the actual project.
+The supplied Devanira_PRD_UIUX_Engineering_v1.1.pdf is the contract. Page 5 supersedes earlier identity references. The implementation starts with a private workspace for one owner. The Master Audit 2027–2036 extends it: see [the 250-row matrix](TRACEABILITY.md) and [backlog](BACKLOG.md) for current status. The table below records the original phases.
 
 | Phase | Required outcome | Visible slice and open work |
 |---|---|---|

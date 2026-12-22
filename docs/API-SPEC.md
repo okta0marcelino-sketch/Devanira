@@ -15,5 +15,16 @@ Use the [OpenAPI contract](openapi.json). Regenerate it and mobile route constan
 | POST | /agents/{id}/versions | Submit complete replacement instructions and a test case. Returns a new inactive ID with its own version and previous ID. Existing schedules stay pinned to the approved ID |
 | POST | /agents/{id}/activate | Approve tested version using version number |
 | DELETE | /projects/{id}, /memory/{id}, /agents/{id}, /automations/{id} | Remove selected record. Deleting an agent cancels future scheduling |
+| POST | /session | Body `token`, optional `code`, `app`, `label`. 401 with "Code required" or "Wrong code". With `app: true` the reply holds a session token |
+| GET, POST | /security, /security/authenticator, /enable, /disable, /retention, /log, /erase | Two-step verification, retention, log check, erase |
+| DELETE | /sessions, /sessions/{id} | Sign out other devices, or one |
+| GET | /search?q= | Tasks, results, records and archive |
+| DELETE | /tasks/{id} | Erase a finished task and its files |
+| POST | /memory/{id} | Correct a note using its version |
+| POST | /gateway/estimate | Highest possible cost. Sends nothing |
+| GET, POST | /feedback | Problems and ideas kept in the workspace |
+| GET | /artifacts/{id}?as=docx, pdf, pptx, xlsx | Converted copy |
+
+Changes are limited to 240 per minute. DELETE also needs `Content-Type: application/json`.
 
 The server does not implement broad task approval, arbitrary edits, signed public URLs, multi-user signup or external side effects. Unsupported task actions fail closed. The OpenAPI schema describes inputs and operation routes. Response bodies still need full schema generation.

@@ -30,10 +30,45 @@ for (const name of readdirSync(root).filter((x) => x.startsWith("mipmap-"))) {
 const launch = "mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/";
 if (existsSync(launch))
   for (const file of readdirSync(launch).filter((x) => x.endsWith(".png")))
-    await output(launch + file, 72 * Number(file.match(/@(\d)x/)?.[1] ?? 1));
-for (const [source, name] of [['mark','fox_foreground'],['mono','fox_mono']]) {
-  const bg = {r:16,g:61,b:50,alpha:source==='mark'?1:0};
-  await sharp('public/'+source+'.png').resize(280).extend({top:76,bottom:76,left:76,right:76,background:bg}).png().toFile(root+'drawable-nodpi/'+name+'.png')
-}
-await output(root+'drawable-nodpi/launch_fox.png',192)
-await output('watch/Assets.xcassets/AppIcon.appiconset/WatchIcon.png',1024,false)
+    await sharp("public/brand/symbol-light.png")
+      .resize(96 * Number(file.match(/@(\d)x/)?.[1] ?? 1))
+      .png()
+      .toFile(launch + file);
+// Adaptive icon layers: 108 dp canvas whose middle 66 dp is always visible.
+for (const [source, name] of [
+  ["brand/symbol-light", "continuum_foreground"],
+  ["mono", "continuum_mono"],
+])
+  await sharp("public/" + source + ".png")
+    .resize(212)
+    .extend({
+      top: 110,
+      bottom: 110,
+      left: 110,
+      right: 110,
+      background: "#0000",
+    })
+    .png()
+    .toFile(root + "drawable-nodpi/" + name + ".png");
+await sharp("public/mono.png")
+  .resize(96)
+  .png()
+  .toFile(root + "drawable-nodpi/ic_notification.png");
+await sharp("public/brand/symbol-light.png")
+  .resize(288)
+  .png()
+  .toFile(root + "drawable-nodpi/launch_mark.png");
+if (existsSync(root + "drawable-night-nodpi"))
+  await sharp("public/brand/symbol-dark.png")
+    .resize(288)
+    .png()
+    .toFile(root + "drawable-night-nodpi/launch_mark.png");
+await sharp("public/brand/symbol-light.png")
+  .resize(512)
+  .png()
+  .toFile("mobile/assets/mark.png");
+await output(
+  "watch/Assets.xcassets/AppIcon.appiconset/WatchIcon.png",
+  1024,
+  false,
+);

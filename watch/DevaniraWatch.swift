@@ -65,7 +65,7 @@ struct DigestView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Image(systemName: recap ? "sparkles" : "sun.max")
-                .foregroundStyle(scheme == .dark ? Dark.gold : Light.gold)
+                .foregroundStyle(scheme == .dark ? Dark.maroon : Light.maroon)
                 .accessibilityHidden(true)
             Text(title).font(.headline)
             Text(detail).font(.body)

@@ -33,8 +33,8 @@ public final class Capture extends Activity {
    id=Locale.getDefault().getLanguage().equals("id");
    boolean dark=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
    String theme=prefs.getString("theme","system"); if(!theme.equals("system"))dark=theme.equals("dark");
-   canvas=parseColor(dark?"#101D18":"#F8F5ED");text=parseColor(dark?"#F8F5ED":"#101D18");
-   primary=parseColor(dark?"#A8BFA8":"#103D32");onPrimary=parseColor(dark?"#101D18":"#FFFFFF");
+   canvas=parseColor(dark?"#111512":"#F7F6F2");text=parseColor(dark?"#F7F6F2":"#111512");
+   primary=parseColor(dark?"#9CC3B0":"#194638");onPrimary=parseColor(dark?"#111512":"#FFFFFF");
    ScrollView scroll=new ScrollView(this); scroll.setBackgroundColor(canvas);scroll.setFillViewport(true);
    LinearLayout layout=new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL);
    scroll.addView(layout); setContentView(scroll);
@@ -47,7 +47,7 @@ public final class Capture extends Activity {
    TextView title=label("Devanira Capture",30);title.setTypeface(Typeface.SERIF);title.setGravity(Gravity.CENTER);layout.addView(title);
    layout.addView(label(t("Offline checklist","Daftar tugas luring"),21));
    layout.addView(label(t("Enter items on separate lines or separate them with commas. This draft stays on your device.","Pisahkan tugas dengan baris baru atau koma. Draf ini tersimpan di perangkat Anda."),15));
-   draft=new EditText(this);draft.setTextColor(text);draft.setHintTextColor(parseColor(dark?"#BBCBC0":"#526359"));draft.setHint(t("Your tasks","Tugas Anda"));draft.setGravity(Gravity.TOP);draft.setMinLines(4);draft.setMaxLines(10);draft.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8000)});
+   draft=new EditText(this);draft.setTextColor(text);draft.setHintTextColor(parseColor(dark?"#A9B0AA":"#656B66"));draft.setHint(t("Your tasks","Tugas Anda"));draft.setGravity(Gravity.TOP);draft.setMinLines(4);draft.setMaxLines(10);draft.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8000)});
    String body=prefs.getString("draft","");
    if(state==null&&Intent.ACTION_SEND.equals(getIntent().getAction())){
       String shared=getIntent().getStringExtra(Intent.EXTRA_TEXT);

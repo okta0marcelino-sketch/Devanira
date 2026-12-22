@@ -1,7 +1,7 @@
 name: devanira
 description: Devanira personal workspace
 publish_to: none
-version: 1.0.0+2
+version: 1.1.0+3
 environment:
   sdk: '>=3.13.0 <4.0.0'
 dependencies:
@@ -18,5 +18,11 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/fox.png
     - assets/mark.png
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/Inter.ttf
+    - family: Manrope
+      fonts:
+        - asset: assets/Manrope.ttf

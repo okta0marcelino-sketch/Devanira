@@ -20,6 +20,13 @@ String requestId() {
   ].join('-');
 }
 
+/// The workspace answered and refused the request.
+class Refused implements Exception {
+  const Refused(this.status, [this.reason = '']);
+  final int status;
+  final String reason;
+}
+
 class WorkspaceClient {
   WorkspaceClient(this.origin, this.key);
   final String origin, key;
@@ -47,8 +54,14 @@ class WorkspaceClient {
       req.headers.contentType = ContentType.json;
       if (body != null) req.add(utf8.encode(jsonEncode(body)));
       final r = await req.close().timeout(const Duration(seconds: 20));
-      if (r.statusCode < 200 || r.statusCode >= 300)
-        throw const HttpException('Workspace unavailable');
+      if (r.statusCode < 200 || r.statusCode >= 300) {
+        final text = await utf8.decodeStream(r.take(4)).catchError((_) => '');
+        Object? reason;
+        try {
+          reason = (jsonDecode(text) as Map)['error'];
+        } catch (_) {}
+        throw Refused(r.statusCode, reason is String ? reason : '');
+      }
       final data = BytesBuilder();
       await for (final chunk in r.timeout(const Duration(seconds: 15))) {
         if (data.length + chunk.length > 16000000)
@@ -63,6 +76,21 @@ class WorkspaceClient {
 
   Future<dynamic> call(String path, [Map<String, dynamic>? body]) async =>
       jsonDecode(utf8.decode(await bytes(path, body)));
+
+  /// Trades the workspace key (and a code, when two-step verification is on)
+  /// for a session token this phone can keep. The key itself is not stored.
+  /// Servers before 1.1 have no app sessions; there the key keeps working.
+  static Future<String> signIn(String origin, String key, String code) async {
+    final r = await WorkspaceClient(origin, key).call(Routes.session, {
+      'token': key,
+      if (code.isNotEmpty) 'code': code,
+      'app': true,
+      'label': '${Platform.operatingSystem} · Devanira',
+    });
+    final session = r is Map ? r['session'] : null;
+    return session is String && session.isNotEmpty ? session : key;
+  }
+
   Future<List> tasks() async => await call(Routes.tasks) as List;
 }
 

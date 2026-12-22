@@ -1,5 +1,5 @@
 <resources>
-    <color name="fox_background">#103D32</color>
-    <color name="launch_canvas">#F8F5ED</color>
-    <color name="notification">#103D32</color>
+    <color name="icon_background">#F7F6F2</color>
+    <color name="launch_canvas">#F7F6F2</color>
+    <color name="notification">#194638</color>
 </resources>

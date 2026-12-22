@@ -55,13 +55,22 @@ ThemeData theme(Map<String, Color> p, Brightness b) {
         onPrimary: p['onPrimary'],
         surface: p['surface'],
         onSurface: p['text'],
-        outline: p['border'],
+        outline: p['control'],
+        outlineVariant: p['border'],
         secondary: p['maroon'],
         onSurfaceVariant: p['muted'],
         error: p['error'],
       );
   return ThemeData(
     colorScheme: scheme,
+    fontFamily: 'Inter',
+    textTheme: const TextTheme(
+      headlineSmall: TextStyle(
+        fontFamily: 'Manrope',
+        fontWeight: FontWeight.w700,
+      ),
+      titleLarge: TextStyle(fontFamily: 'Manrope', fontWeight: FontWeight.w700),
+    ),
     scaffoldBackgroundColor: p['canvas'],
     useMaterial3: true,
     appBarTheme: AppBarTheme(
@@ -72,7 +81,7 @@ ThemeData theme(Map<String, Color> p, Brightness b) {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: p['surface'],
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
     ),
   );
 }
@@ -89,6 +98,9 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
   late final draft = TextEditingController(text: widget.initial['draft']);
   late final origin = TextEditingController(text: widget.initial['origin']);
   late final keyField = TextEditingController(text: widget.initial['token']);
+  final codeField = TextEditingController();
+  // Two-step verification is on: ask for the authenticator code too.
+  bool needsCode = false;
   late String preference = widget.initial['theme'] ?? 'system';
   late String language =
       widget.initial['language'] ??
@@ -161,6 +173,7 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
     draft.dispose();
     origin.dispose();
     keyField.dispose();
+    codeField.dispose();
     super.dispose();
   }
 
@@ -214,6 +227,36 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
     });
     try {
       await fn();
+    } on Refused catch (e) {
+      if (mounted)
+        setState(() {
+          needsCode =
+              needsCode ||
+              e.reason == 'Code required' ||
+              e.reason == 'Wrong code';
+          message = switch ((e.status, e.reason)) {
+            (401, 'Code required') => t(
+              'Enter the code from your authenticator app.',
+              'Masukkan kode dari aplikasi autentikator.',
+            ),
+            (401, 'Wrong code') => t(
+              'That code did not match or was already used.',
+              'Kode tidak cocok atau sudah dipakai.',
+            ),
+            (401, _) => t(
+              'Not accepted. Enter the workspace key again.',
+              'Tidak diterima. Masukkan lagi kunci ruang kerja.',
+            ),
+            (429, _) => t(
+              'Too many attempts. Wait 15 minutes.',
+              'Terlalu banyak percobaan. Tunggu 15 menit.',
+            ),
+            _ => t(
+              'The server refused this request. Your draft is unchanged.',
+              'Server menolak permintaan ini. Draf tidak diubah.',
+            ),
+          };
+        });
     } catch (_) {
       if (mounted)
         setState(
@@ -339,7 +382,7 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
       key: const PageStorageKey('compose'),
       padding: const EdgeInsets.all(20),
       children: [
-        Image.asset('assets/fox.png', height: 132, excludeFromSemantics: true),
+        const SizedBox(height: 24),
         Text(
           t('What can I help you with?', 'Apa yang bisa saya bantu?'),
           textAlign: TextAlign.center,
@@ -375,6 +418,11 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
               child: Text('Marketing'),
             ),
             const DropdownMenuItem(value: 'qa', child: Text('QA Tester')),
+            DropdownMenuItem(
+              value: 'office',
+              child: Text(t('Document Writer', 'Penulis Dokumen')),
+            ),
+            const DropdownMenuItem(value: 'dev', child: Text('Developer')),
           ],
           onChanged: busy
               ? null
@@ -630,7 +678,7 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
         keyboardType: TextInputType.url,
         decoration: InputDecoration(
           labelText: t('Workspace HTTPS origin', 'Alamat HTTPS'),
-          hintText: 'https://letsngoffice.com',
+          hintText: 'https://devanira.kilatin.store',
         ),
       ),
       const SizedBox(height: 16),
@@ -645,13 +693,40 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
           labelText: t('Workspace key', 'Kunci ruang kerja'),
         ),
       ),
+      if (needsCode) ...[
+        const SizedBox(height: 16),
+        TextField(
+          enabled: !busy,
+          controller: codeField,
+          autocorrect: false,
+          enableSuggestions: false,
+          autofillHints: const [AutofillHints.oneTimeCode],
+          decoration: InputDecoration(
+            labelText: t('Verification code', 'Kode verifikasi'),
+          ),
+        ),
+      ],
       const SizedBox(height: 16),
       FilledButton(
         onPressed: busy
             ? null
             : () => protect(() async {
-                final list = await client.tasks();
+                final address = origin.text.trim();
+                final entered = keyField.text.trim();
+                // A saved session reconnects as it is; a typed key is traded
+                // for one, so the key does not stay on the phone.
+                final token = entered.startsWith('dvs_')
+                    ? entered
+                    : await WorkspaceClient.signIn(
+                        address,
+                        entered,
+                        codeField.text.trim(),
+                      );
+                final list = await WorkspaceClient(address, token).tasks();
                 if (!mounted) return;
+                keyField.text = token;
+                codeField.clear();
+                needsCode = false;
                 persist(
                   'connection',
                   jsonEncode({

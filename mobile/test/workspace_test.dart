@@ -85,6 +85,16 @@ void main() {
       findsOneWidget,
     );
   });
+  test('a refusal carries its status and reason', () {
+    const e = Refused(401, 'Code required');
+    expect(e.status, 401);
+    expect(e.reason, 'Code required');
+    // An address that is not HTTPS never receives the key.
+    expect(
+      WorkspaceClient.signIn('http://localhost', 'key', ''),
+      throwsFormatException,
+    );
+  });
   test('only an explicit HTTPS origin is accepted', () {
     expect(WorkspaceClient.allowed('http://localhost'), isFalse);
     expect(WorkspaceClient.allowed('https://a@b.com'), isFalse);

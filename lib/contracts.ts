@@ -12,7 +12,7 @@ export const kinds = [
   "recap",
 ] as const;
 // Office staff. Each role answers through the metered AI gateway with its own brief.
-export const roles = ["it", "cs", "marketing"] as const;
+export const roles = ["it", "cs", "marketing", "qa"] as const;
 export const request = z
   .object({
     requestId: id,
@@ -80,6 +80,7 @@ export type Task = {
   attachment?: string | null;
   role?: (typeof roles)[number] | null;
   source?: string | null;
+  pinned?: boolean;
 };
 export type FileInfo = {
   id: string;
@@ -116,6 +117,9 @@ export type Snapshot = {
   agents: Entry[];
   automations: Entry[];
   usage: { spent: number; held: number; limit: number };
+  // AI cost this month per staff role; "" is Devanira itself.
+  byStaff: { role: string; cost: number; requests: number }[];
+  profileSet: boolean;
   devices: { id: string; data: { label: string; endpoint: string } }[];
   push?: string | null;
   gateway?: {

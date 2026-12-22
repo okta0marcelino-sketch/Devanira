@@ -7,6 +7,21 @@ import 'package:devanira/main.dart';
 import 'package:devanira/push.dart';
 
 void main() {
+  testWidgets('office staff can be chosen on a phone', (tester) async {
+    await tester.pumpWidget(const Devanira(initial: {'language': 'id'}));
+    await tester.pumpAndSettle();
+    final menu = find.byType(DropdownButtonFormField<String>);
+    await tester.ensureVisible(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    for (final name in ['IT Support', 'Customer Service', 'QA Tester'])
+      expect(find.text(name), findsWidgets);
+    await tester.tap(find.text('Marketing').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Marketing'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   test('results read cleanly without sharing', () {
     expect(
       readable(

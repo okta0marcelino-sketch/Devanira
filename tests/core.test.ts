@@ -1215,3 +1215,134 @@ test("the owner's archive is attached to AI requests only with consent, counted,
   await ask();
   assert.doesNotMatch(users[3], /Arsip/);
 });
+test("staff read the business profile, reserve for every byte sent, notify when done and learn from ratings", async (t) => {
+  const { saveBusinessProfile, businessProfile, rate, health } =
+    await import("../lib/office");
+  const { setUseForAi, archiveStats } = await import("../lib/archive");
+  const { publish } = await import("../lib/gateway");
+  const keys = [
+    "KILATIN_ENABLED",
+    "KILATIN_API_KEY",
+    "KILATIN_PRICES",
+    "KILATIN_MODEL",
+    "KILATIN_SETTLE",
+    "KILATIN_TASK_CAP",
+    "FCM_PROJECT_ID",
+    "FCM_CLIENT_EMAIL",
+    "FCM_PRIVATE_KEY",
+  ];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  t.after(() => {
+    for (const k of keys)
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+  });
+  for (const k of keys) delete process.env[k];
+  process.env.KILATIN_ENABLED = "1";
+  process.env.KILATIN_API_KEY = "sk-kilat-synthetic-fixture";
+  // One micro-USD per token, so the reservation equals the token ceiling.
+  process.env.KILATIN_PRICES = JSON.stringify({
+    "gpt-4o-mini": {
+      input: 1_000_000,
+      output: 1_000_000,
+      validUntil: "2099-01-01T00:00:00Z",
+    },
+  });
+  const { generateKeyPairSync } = await import("node:crypto");
+  process.env.FCM_PROJECT_ID = "demo-project";
+  process.env.FCM_CLIENT_EMAIL = "office@demo-project.iam.gserviceaccount.com";
+  process.env.FCM_PRIVATE_KEY = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+  })
+    .privateKey.export({ type: "pkcs8", format: "pem" })
+    .toString();
+  const me = randomUUID();
+  await sql`insert into records(owner,collection,data) values(${me},'devices',${sql.json({ kind: "fcm", token: "phone:" + "x".repeat(140), platform: "android", label: "HP" })})`;
+  const profile = "Toko Kue Sari, kue rumahan di Bandung, gaya bahasa ramah.";
+  await saveBusinessProfile(me, { text: "  " + profile + " " });
+  assert.equal(await businessProfile(me), profile);
+  await assert.rejects(saveBusinessProfile(me, { text: "x".repeat(2001) }));
+  // Saving one setting keeps the others.
+  await setUseForAi(me, true);
+  assert.equal(await businessProfile(me), profile);
+  const sent: { system: string; user: string; max: number }[] = [];
+  const pushes: { title: string; body: string; tag: string }[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, opts: RequestInit) => {
+    if (url.includes("oauth2"))
+      return Response.json({
+        access_token: "ya29.synthetic",
+        expires_in: 3600,
+      });
+    const b = JSON.parse(String(opts.body));
+    if (url.includes("messages:send")) {
+      pushes.push({
+        ...b.message.notification,
+        tag: b.message.android.notification.tag,
+      });
+      return Response.json({ name: "1" });
+    }
+    sent.push({
+      system: b.messages[0].content,
+      user: b.messages[1].content,
+      max: b.max_tokens,
+    });
+    return Response.json({
+      model: b.model,
+      choices: [{ message: { content: "Jawaban ramah." } }],
+      usage: { prompt_tokens: 3, completion_tokens: 1 },
+    });
+  });
+  const run = async (role: string, prompt: string) => {
+    const id = await create(me, { prompt, role, requestId: randomUUID() });
+    while (await work());
+    return id;
+  };
+  const cs = await run("cs", "Pelanggan tanya jam buka");
+  assert.ok(sent[0].system.includes(profile));
+  // The ledger holds at least one token per byte of everything that was sent.
+  const [hold] =
+    await sql`select reserved from ledger where owner=${me} and task=${cs}`;
+  assert.ok(
+    Number(hold.reserved) >=
+      Buffer.byteLength(sent[0].system) +
+        Buffer.byteLength(sent[0].user) +
+        sent[0].max,
+  );
+  assert.deepEqual(pushes[0], {
+    title: "Jawaban staf siap",
+    body: "Ketuk untuk membuka hasilnya.",
+    tag: cs,
+  });
+  // QA designs tests and never claims to have run them.
+  const qa = await run("qa", "Uji halaman checkout");
+  assert.match(
+    sent[1].system,
+    /senior QA tester[\s\S]*Never claim you ran a test/,
+  );
+  assert.equal(pushes[1].title, "Rencana tes siap");
+  // Thumbs up teaches the archive once; thumbs down only records the rating.
+  const before = (await archiveStats(me)).total;
+  assert.deepEqual(await rate(me, cs, { good: true }), { learned: true });
+  assert.deepEqual(await rate(me, cs, { good: true }), { learned: true });
+  assert.equal((await archiveStats(me)).total, before + 1);
+  assert.deepEqual(await rate(me, qa, { good: false }), { learned: false });
+  assert.equal((await archiveStats(me)).total, before + 1);
+  await assert.rejects(
+    rate("stranger", cs, { good: true }),
+    /finished staff answers/,
+  );
+  const local = await create(me, {
+    prompt: "Checklist: a, b",
+    requestId: randomUUID(),
+  });
+  while (await work());
+  await assert.rejects(
+    rate(me, local, { good: true }),
+    /finished staff answers/,
+  );
+  await publish();
+  const h = await health();
+  assert.equal(h.ok && h.db && h.worker, true);
+  await sql`update runtime set updated=now()-interval '5 minutes' where name='gateway'`;
+  assert.equal((await health()).worker, false);
+});

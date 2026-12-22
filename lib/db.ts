@@ -46,6 +46,8 @@ export async function migrate() {
  ALTER TABLE tasks ADD COLUMN IF NOT EXISTS cost_limit bigint CHECK(cost_limit BETWEEN 1 AND 5000000);
  CREATE INDEX IF NOT EXISTS monthly ON ledger(owner,month);
  ALTER TABLE tasks ADD COLUMN IF NOT EXISTS role text;
+ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS pinned boolean NOT NULL DEFAULT false;
+ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS rating smallint CHECK(rating IN (-1,1));
  CREATE TABLE IF NOT EXISTS archive(
  owner text NOT NULL, id uuid NOT NULL DEFAULT gen_random_uuid(), source text NOT NULL, title text NOT NULL,
  created timestamptz, text text NOT NULL, hash text NOT NULL, added timestamptz NOT NULL DEFAULT now(),

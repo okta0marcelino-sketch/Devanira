@@ -11,6 +11,10 @@ The Next.js app and worker require Node.js 24, npm and PostgreSQL. Video require
 - [Host and repository audit](docs/AUDIT.md)
 - [Comparison with Dots and Muse](docs/COMPETITIVE.md)
 - [Fox Trail weekly recap](docs/VIRAL.md)
+- [Changelog](CHANGELOG.md) and [30 feedback items](docs/MASUKAN-30.md)
+- [100 simulated customers](docs/MASUKAN-100.md)
+
+Before a release, run `npm run release:check`. It must print GO.
 
 The mobile directory contains the Flutter client. The watch directory contains SwiftUI companion source. Android Capture is a separate offline, SDK-only checklist app built with scripts/build-capture.sh.
 

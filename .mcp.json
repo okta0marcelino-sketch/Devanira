@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "devanira-customers": {
+      "command": "npx",
+      "args": [
+        "tsx",
+        "customers/mcp.ts"
+      ],
+      "env": {
+        "BASE_URL": "${BASE_URL:-http://127.0.0.1:3199}",
+        "CHROMIUM": "${CHROMIUM:-/usr/bin/chromium}"
+      }
+    }
+  }
+}

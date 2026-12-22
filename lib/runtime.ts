@@ -4,6 +4,7 @@ import { classify, render, Unsupported } from "./skills";
 import { brief, briefLanguage } from "./brief";
 import { complete, GatewayClosed, loadConfig, settings } from "./gateway";
 import { archiveForAi, relevant as archiveExcerpts } from "./archive";
+import { businessProfile } from "./office";
 import { notify, recapNotice, summary, type Message } from "./push";
 import { card, recapLanguage, stats } from "./recap";
 import { zoneOf } from "./brief";
@@ -202,6 +203,7 @@ export async function work() {
         context,
         signal.signal,
         task.role ?? null,
+        task.role ? await businessProfile(owner) : "",
       );
       if (!(await record("validating", "model"))) return true;
       await record(
@@ -211,6 +213,19 @@ export async function work() {
           await q`insert into files(owner,task,name,mime,body) values(${owner},${id},${task.role === "marketing" ? "promosi.md" : "answer.md"},'text/markdown',${Buffer.from(out.text + (out.truncated ? "\n\n…\n" : "\n"))})`;
         },
       );
+      // Staff work can take a while: tell the owner's devices when it is ready.
+      if (task.role)
+        await notify(owner, {
+          title:
+            task.role === "marketing"
+              ? "Materi promosi siap"
+              : task.role === "qa"
+                ? "Rencana tes siap"
+                : "Jawaban staf siap",
+          body: "Ketuk untuk membuka hasilnya.",
+          task: id,
+          kind: "staff",
+        }).catch(() => {});
       return true;
     }
     const memories =

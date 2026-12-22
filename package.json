@@ -1,5 +1,6 @@
 {
   "name": "devanira",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,14 +9,17 @@
     "start": "next start",
     "worker": "tsx lib/worker.ts",
     "test": "tsx --test tests/*.test.ts",
-    "lint": "eslint app lib tests scripts && tsc --noEmit",
+    "lint": "eslint app lib tests scripts customers && tsc --noEmit",
     "e2e": "tsx tests/browser.ts",
     "contract": "tsx scripts/contract.ts",
     "test:http": "tsx tests/http.ts",
     "brand": "node scripts/tokens.mjs && node scripts/icons.mjs && node scripts/platform-icons.mjs",
     "kilatin:prices": "tsx scripts/kilatin-prices.ts",
     "kilatin:check": "tsx scripts/kilatin-check.ts",
-    "push:keys": "tsx scripts/push-keys.ts"
+    "push:keys": "tsx scripts/push-keys.ts",
+    "test:agent": "tsx tests/agent.ts",
+    "release:check": "bash scripts/release-check.sh",
+    "customers": "tsx customers/run.ts"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
@@ -32,6 +36,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

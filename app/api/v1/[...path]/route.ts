@@ -14,6 +14,14 @@ import {
 } from "../../../../lib/gateway";
 import { anyDevice, publicKey } from "../../../../lib/push";
 import {
+  businessProfile,
+  exportAll,
+  health,
+  pin,
+  rate,
+  saveBusinessProfile,
+} from "../../../../lib/office";
+import {
   addArchive,
   archiveStats,
   clearArchive,
@@ -51,6 +59,11 @@ async function route(
     const [resource, key, action] = path;
     const post = req.method === "POST",
       get = req.method === "GET";
+    // Health is public and carries no data, so deploy scripts can check it.
+    if (get && resource === "health" && !key) {
+      const h = await health();
+      return json(h, h.ok ? 200 : 503);
+    }
     if (post && resource === "session") {
       const { token } = z
         .object({ token: z.string().max(512) })
@@ -77,6 +90,22 @@ async function route(
       return res;
     }
     const sql = await migrate();
+    if (get && resource === "export" && !key) {
+      const name =
+        "devanira-" + new Date().toISOString().slice(0, 10) + ".json";
+      return new Response(JSON.stringify(await exportAll(owner), null, 2), {
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": "private,no-store",
+          "Content-Disposition": 'attachment; filename="' + name + '"',
+        },
+      });
+    }
+    if (resource === "profile") {
+      if (get && !key) return json({ text: await businessProfile(owner) });
+      if (post && !key)
+        return json(await saveBusinessProfile(owner, await body(req)));
+    }
     if (resource === "archive") {
       if (get && !key) return json(await archiveStats(owner));
       if (post && !key)
@@ -149,13 +178,17 @@ async function route(
     if (resource === "tasks") {
       if (post && !key)
         return json({ id: await create(owner, await body(req)) }, 202);
+      if (key && post && action === "pin")
+        return json(await pin(owner, key, await body(req)));
+      if (key && post && action === "rate")
+        return json(await rate(owner, key, await body(req)));
       if (key && post && action) {
         await transition(owner, key, action);
         return json({ ok: true });
       }
       if (key && get) {
         const [task] =
-          await sql`select id,prompt,kind,project,attachment,role,source,state,detail,mode,created from tasks where owner=${owner} and id=${key}`;
+          await sql`select id,prompt,kind,project,attachment,role,source,rating,pinned,state,detail,mode,created from tasks where owner=${owner} and id=${key}`;
         if (!task) throw new Problem("Not found", 404);
         if (action === "events") {
           let seq = z.coerce

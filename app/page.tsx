@@ -1,6 +1,6 @@
 "use client";
 import { useState, useRef, useEffect, useCallback, Fragment } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent, KeyboardEvent as KeyPress, ReactNode } from "react";
 import {
   House,
   ListChecks,
@@ -45,6 +45,17 @@ import {
   Megaphone,
   Headset,
   Wrench,
+  FlaskConical,
+  Copy,
+  MessageCircle,
+  Printer,
+  Star,
+  RotateCcw,
+  Smartphone,
+  WifiOff,
+  ThumbsUp,
+  ThumbsDown,
+  Search,
 } from "lucide-react";
 import type { Entry, FileInfo, Snapshot, Task } from "../lib/contracts";
 import { labels, examples } from "./strings";
@@ -69,6 +80,7 @@ type Detail = Task & {
   events: { seq: string; state: string; detail: string; created: string }[];
   files: FileInfo[];
   cost?: { spent: number; held: number };
+  rating?: number | null;
 };
 async function api(
   path: string,
@@ -87,7 +99,9 @@ async function api(
         ? "signIn"
         : response.status >= 500
           ? "offline"
-          : "error",
+          : response.status === 404
+            ? "notFound"
+            : "error",
     );
   return response.json();
 }
@@ -97,10 +111,11 @@ function submit(fn: (data: FormData) => void) {
     fn(new FormData(e.currentTarget));
   };
 }
-function usePref(key: string, initial: string) {
+function usePref(key: string, initial: string, guess?: () => string) {
   const [value, set] = useState(initial);
+  const first = useRef(guess);
   useEffect(() => {
-    set(localStorage.getItem(key) ?? initial);
+    set(localStorage.getItem(key) ?? first.current?.() ?? initial);
   }, [key, initial]);
   return [
     value,
@@ -133,7 +148,15 @@ function inline(text: string): ReactNode[] {
   if (last < text.length) out.push(plain(text.slice(last)));
   return out;
 }
-function Markdown({ text }: { text: string }) {
+// With an ID, checkboxes can be ticked and stay ticked on this device.
+function Markdown({ text, id }: { text: string; id?: string }) {
+  const [ticks, setTicks] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    try {
+      setTicks(JSON.parse(localStorage.getItem("ticks:" + id) ?? "{}"));
+    } catch {}
+  }, [id]);
+  let nth = 0;
   const blocks: ReactNode[] = [];
   let list: { ordered: boolean; items: ReactNode[] } | null = null;
   let para: string[] = [];
@@ -160,6 +183,7 @@ function Markdown({ text }: { text: string }) {
       const H = (["h2", "h3", "h4", "h4"] as const)[heading[1].length - 1];
       blocks.push(<H key={blocks.length}>{inline(heading[2])}</H>);
     } else if (task || bullet || number) {
+      const box = String(task ? nth++ : 0);
       if (para.length) flush();
       const ordered = !!number && !bullet;
       if (!list || list.ordered !== ordered) {
@@ -171,8 +195,15 @@ function Markdown({ text }: { text: string }) {
           {task && (
             <input
               type="checkbox"
-              disabled
-              checked={task[1] !== " "}
+              disabled={!id}
+              checked={ticks[box] ?? task[1] !== " "}
+              onChange={(e) => {
+                const next = { ...ticks, [box]: e.target.checked };
+                setTicks(next);
+                try {
+                  localStorage.setItem("ticks:" + id, JSON.stringify(next));
+                } catch {}
+              }}
               aria-label={task[2]}
             />
           )}
@@ -221,7 +252,94 @@ function csvRows(text: string) {
   if (cell || row.length) rows.push([...row, cell]);
   return rows.slice(0, 200);
 }
-function Preview({ id, mime }: { id: string; mime: string }) {
+// Markdown rewritten for chat apps: *bold*, bullets and checkbox symbols.
+const chatText = (text: string) =>
+  text
+    .replace(/\r/g, "")
+    .replace(/^#{1,4}\s+(.*)$/gm, (_, h) => "*" + h.replace(/\*\*/g, "") + "*")
+    .replace(/^\s*[-*]\s+\[ \]\s+/gm, "☐ ")
+    .replace(/^\s*[-*]\s+\[[xX]\]\s+/gm, "☑ ")
+    .replace(/^\s*[-*]\s+/gm, "• ")
+    .replace(/\*\*([^*]+)\*\*/g, "*$1*")
+    .replace(/\\([\\`*_[\]<>#|])/g, "$1")
+    .trim();
+function TextActions({ text, t }: { text: string; t: (k: string) => string }) {
+  const chat = chatText(text);
+  return (
+    <div className="textactions">
+      <CopyButton text={text} t={t} />
+      {/* Opens WhatsApp with the text filled in. The person picks the contact and sends. */}
+      <a
+        className="secondary"
+        target="_blank"
+        rel="noopener noreferrer"
+        href={"https://wa.me/?text=" + encodeURIComponent(chat.slice(0, 3000))}
+      >
+        <MessageCircle />
+        {t("toWhatsapp")}
+      </a>
+      <button
+        type="button"
+        className="secondary"
+        onClick={() =>
+          navigator.share
+            ? navigator.share({ text: chat }).catch(() => {})
+            : navigator.clipboard?.writeText(chat)
+        }
+      >
+        <Share2 />
+        {t("share")}
+      </button>
+      <button
+        type="button"
+        className="secondary"
+        onClick={() => window.print()}
+      >
+        <Printer />
+        {t("print")}
+      </button>
+    </div>
+  );
+}
+// Copies a text result for WhatsApp, Instagram or email.
+function CopyButton({
+  text,
+  t,
+  label = "copy",
+}: {
+  text: string;
+  t: (k: string) => string;
+  label?: string;
+}) {
+  const [done, setDone] = useState("");
+  return (
+    <button
+      type="button"
+      className="secondary copy"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text.trim());
+          setDone("copied");
+        } catch {
+          setDone("copyFailed");
+        }
+        setTimeout(() => setDone(""), 2500);
+      }}
+    >
+      {done === "copied" ? <Check /> : <Copy />}
+      <span aria-live="polite">{t(done || label)}</span>
+    </button>
+  );
+}
+function Preview({
+  id,
+  mime,
+  t,
+}: {
+  id: string;
+  mime: string;
+  t: (k: string) => string;
+}) {
   const [text, set] = useState("");
   useEffect(() => {
     fetch(url + "artifacts/" + id + "?preview")
@@ -230,30 +348,45 @@ function Preview({ id, mime }: { id: string; mime: string }) {
       .catch(() => set(""));
   }, [id]);
   if (!text) return null;
-  if (mime === "text/markdown") return <Markdown text={text} />;
+  if (mime === "text/markdown")
+    return (
+      <>
+        <Markdown text={text} id={id} />
+        <TextActions text={text} t={t} />
+      </>
+    );
   if (mime === "text/csv") {
     const [head, ...body] = csvRows(text);
     return (
-      <div className="tablewrap">
-        <table>
-          <thead>
-            <tr>
-              {head?.map((h, i) => (
-                <th key={i}>{h.replace(/^'/, "")}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {body.map((r, i) => (
-              <tr key={i}>
-                {r.map((c, j) => (
-                  <td key={j}>{c.replace(/^'/, "")}</td>
+      <>
+        <div className="tablewrap">
+          <table>
+            <thead>
+              <tr>
+                {head?.map((h, i) => (
+                  <th key={i}>{h.replace(/^'/, "")}</th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {body.map((r, i) => (
+                <tr key={i}>
+                  {r.map((c, j) => (
+                    <td key={j}>{c.replace(/^'/, "")}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {/* Tabs keep the columns apart in Excel and Google Sheets. The leading
+            apostrophe stays, so a pasted cell can never run as a formula. */}
+        <CopyButton
+          text={[head ?? [], ...body].map((r) => r.join("\t")).join("\n")}
+          t={t}
+          label="copyTable"
+        />
+      </>
     );
   }
   // No scripts, no same-origin access, no forms: the page is shown, never run.
@@ -298,11 +431,17 @@ function KilatinSettings({
   const [models, setModels] = useState<KilatinModel[]>([]);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  // The form opens only after the saved settings arrive, so they never reset
+  // fields that are already being filled in.
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     fetch(url + "gateway", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setConfig(d?.config ?? null))
-      .catch(() => {});
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => {
+        setConfig(d.config ?? null);
+        setReady(true);
+      })
+      .catch(() => setNote("offline"));
     fetch(url + "gateway/catalog", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((list: KilatinModel[]) =>
@@ -361,79 +500,84 @@ function KilatinSettings({
               .map((r) => t("aiReason_" + r))
               .join(" · ")}
       </p>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          save(new FormData(e.currentTarget));
-        }}
-      >
-        <label className="reveal">
-          <input
-            type="checkbox"
-            name="enabled"
-            defaultChecked={config?.enabled ?? false}
-            key={"enabled" + (config?.enabled ?? "")}
-          />
-          {t("aiEnable")}
-        </label>
-        <label>
-          {t("aiKey")}
-          <input
-            name="key"
-            type="password"
-            autoComplete="off"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder={
-              config?.keyHint
-                ? t("aiKeyKeep").replace("{hint}", config.keyHint)
-                : "sk-kilat-…"
-            }
-          />
-        </label>
-        <label>
-          {t("aiModel")}
-          <select
-            name="model"
-            required
-            key={"model" + (config?.model ?? "") + models.length}
-            defaultValue={config?.model ?? "gpt-4o-mini"}
+      <fieldset className="plain" disabled={!ready}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            save(new FormData(e.currentTarget));
+          }}
+        >
+          <label className="reveal">
+            <input
+              type="checkbox"
+              name="enabled"
+              defaultChecked={config?.enabled ?? false}
+              key={"enabled" + (config?.enabled ?? "")}
+            />
+            {t("aiEnable")}
+          </label>
+          <label>
+            {t("aiKey")}
+            <input
+              name="key"
+              type="password"
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder={
+                config?.keyHint
+                  ? t("aiKeyKeep").replace("{hint}", config.keyHint)
+                  : "sk-kilat-…"
+              }
+            />
+          </label>
+          <label>
+            {t("aiModel")}
+            <select
+              name="model"
+              required
+              key={"model" + (config?.model ?? "") + models.length}
+              defaultValue={config?.model ?? "gpt-4o-mini"}
+            >
+              {models.map((m) => (
+                <option key={m.name} value={m.name}>
+                  {m.label} · Rp{idr(m.input)} / Rp{idr(m.output)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t("aiRate")}
+            <input
+              name="idrPerUsd"
+              type="number"
+              inputMode="numeric"
+              min={5000}
+              max={50000}
+              step={1}
+              required
+              key={"rate" + (config?.idrPerUsd ?? "")}
+              defaultValue={config?.idrPerUsd}
+            />
+          </label>
+          <label className="reveal">
+            <input
+              type="checkbox"
+              name="settle"
+              defaultChecked={config?.settle ?? false}
+              key={"settle" + (config?.settle ?? "")}
+            />
+            {t("aiSettle")}
+          </label>
+          <button
+            className="primary"
+            disabled={saving || !ready || !models.length}
           >
-            {models.map((m) => (
-              <option key={m.name} value={m.name}>
-                {m.label} · Rp{idr(m.input)} / Rp{idr(m.output)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t("aiRate")}
-          <input
-            name="idrPerUsd"
-            type="number"
-            inputMode="numeric"
-            min={5000}
-            max={50000}
-            step={1}
-            required
-            key={"rate" + (config?.idrPerUsd ?? "")}
-            defaultValue={config?.idrPerUsd}
-          />
-        </label>
-        <label className="reveal">
-          <input
-            type="checkbox"
-            name="settle"
-            defaultChecked={config?.settle ?? false}
-            key={"settle" + (config?.settle ?? "")}
-          />
-          {t("aiSettle")}
-        </label>
-        <button className="primary" disabled={saving || !models.length}>
-          {t("aiSave")}
-        </button>
-      </form>
+            {t("aiSave")}
+          </button>
+        </form>
+      </fieldset>
       {note && <p role="status">{t(note)}</p>}
       {config?.validUntil && (
         <p>{t("aiValid").replace("{date}", date(config.validUntil))}</p>
@@ -637,13 +781,98 @@ function ArchiveSettings({ t }: { t: (k: string) => string }) {
     </>
   );
 }
+// Settings › Business profile. Staff read this text with every request.
+function BusinessProfile({ t }: { t: (k: string) => string }) {
+  // Undefined until the saved text arrives. An editable empty field would let a
+  // slow response overwrite what the person has already typed.
+  const [text, setText] = useState<string>();
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    fetch(url + "profile", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => setText(d.text))
+      .catch(() => setNote("offline"));
+  }, []);
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const r = await fetch(url + "profile", {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+        }).catch(() => undefined);
+        setNote(r?.ok ? "profileSaved" : "error");
+      }}
+    >
+      <label>
+        {t("profileLabel")}
+        <textarea
+          maxLength={2000}
+          disabled={text === undefined}
+          value={text ?? ""}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={t("profileHint")}
+        />
+      </label>
+      <button className="primary" disabled={text === undefined}>
+        {t("aiSave")}
+      </button>
+      {note && <p role="status">{t(note)}</p>}
+    </form>
+  );
+}
+// Settings › System status, from the same public check the release gate uses.
+function SystemStatus({
+  t,
+  ai,
+}: {
+  t: (k: string) => string;
+  ai?: Snapshot["gateway"];
+}) {
+  const [h, setH] = useState<{ db: boolean; worker: boolean }>();
+  useEffect(() => {
+    fetch(url + "health", { cache: "no-store" })
+      .then((r) => r.json())
+      .then(setH)
+      .catch(() => setH({ db: false, worker: false }));
+  }, []);
+  const line = (label: string, ok?: boolean) => (
+    <div className="row" key={label}>
+      {t(label)}
+      <span className={"status " + (ok ? "completed" : "blocked")}>
+        {ok ? <Check /> : <TriangleAlert />}
+        {t(ok === undefined ? "loading" : ok ? "statusOk" : "statusBad")}
+      </span>
+    </div>
+  );
+  return (
+    <>
+      {line("statusDb", h?.db)}
+      {line("statusWorker", h?.worker)}
+      {line("statusAi", ai?.open ?? false)}
+    </>
+  );
+}
 export default function Workspace() {
   const [editing, setEditing] = useState<Entry>();
   const [page, setPage] = useState("home"),
-    [drawer, setDrawer] = useState(false),
-    [slim, setSlim] = useState(false);
+    [drawer, setDrawer] = useState(false);
+  const [narrow, setNarrow] = usePref("slim", ""),
+    slim = narrow === "1",
+    [textSize, setTextSize] = usePref("textsize", ""),
+    [shortcuts, setShortcuts] = usePref("shortcuts", "on"),
+    [started, setStarted] = usePref("started", "");
+  const [online, setOnline] = useState(true),
+    [filter, setFilter] = useState(""),
+    [install, setInstall] = useState<{ prompt: () => Promise<unknown> }>(),
+    [apple, setApple] = useState(false),
+    [installed, setInstalled] = useState(false);
   const [theme, setTheme] = usePref("theme", "system"),
-    [language, setLanguage] = usePref("language", "en"),
+    [language, setLanguage] = usePref("language", "en", () =>
+      /^(id|ms)\b/i.test(navigator.language) ? "id" : "en",
+    ),
     [dir, setDir] = usePref("dir", "ltr");
   const [dark, setDark] = useState(false),
     [draft, write] = usePref("draft", ""),
@@ -652,7 +881,9 @@ export default function Workspace() {
     [offset, setOffset] = useState(0),
     [upload, setUpload] = useState<{ name: string; text: string }>();
   const [locked, lock] = useState(false),
-    [reveal, setReveal] = useState(false);
+    [reveal, setReveal] = useState(false),
+    [query, setQuery] = useState(""),
+    [rated, setRated] = useState({ task: "", note: "" });
   const [message, msg] = useState(""),
     [busy, setBusy] = useState(false),
     [store, save] = useState<Snapshot & { local: boolean }>();
@@ -679,6 +910,16 @@ export default function Workspace() {
       dateStyle: "medium",
       timeStyle: "short",
     }).format(new Date(s));
+  const ago = (s: string) => {
+    const seconds = Math.round((Date.parse(s) - Date.now()) / 1000);
+    const rtf = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
+    if (seconds > -60) return rtf.format(0, "second");
+    if (seconds > -3600) return rtf.format(Math.trunc(seconds / 60), "minute");
+    if (seconds > -86400) return rtf.format(Math.trunc(seconds / 3600), "hour");
+    if (seconds > -604800)
+      return rtf.format(Math.trunc(seconds / 86400), "day");
+    return date(s);
+  };
   const report = useCallback((e: unknown) => {
     if (e instanceof Error && e.message === "signIn") lock(true);
     msg(
@@ -694,7 +935,8 @@ export default function Workspace() {
     try {
       await refresh();
       lock(false);
-      msg("");
+      // A missing task is still missing after the workspace has loaded.
+      msg((m) => (m === "taskMissing" ? m : ""));
     } catch (e) {
       report(e);
     }
@@ -750,7 +992,11 @@ export default function Workspace() {
           .then((data) => {
             if (current === token) select(data);
           })
-          .catch(report);
+          .catch((e) =>
+            e instanceof Error && e.message === "notFound"
+              ? msg("taskMissing")
+              : report(e),
+          );
       if (next !== "home") refresh().catch(report);
     }
     route();
@@ -760,6 +1006,65 @@ export default function Workspace() {
       window.removeEventListener("hashchange", route);
     };
   }, [refresh, report]);
+  useEffect(() => {
+    document.documentElement.style.fontSize = textSize;
+  }, [textSize]);
+  useEffect(() => {
+    const net = () => setOnline(navigator.onLine);
+    const offer = (e: Event) => {
+      e.preventDefault();
+      setInstall(e as Event & { prompt: () => Promise<unknown> });
+    };
+    const done = () => {
+      setInstalled(true);
+      setInstall(undefined);
+    };
+    net();
+    setApple(
+      /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1),
+    );
+    setInstalled(matchMedia("(display-mode: standalone)").matches);
+    window.addEventListener("online", net);
+    window.addEventListener("offline", net);
+    window.addEventListener("beforeinstallprompt", offer);
+    window.addEventListener("appinstalled", done);
+    return () => {
+      window.removeEventListener("online", net);
+      window.removeEventListener("offline", net);
+      window.removeEventListener("beforeinstallprompt", offer);
+      window.removeEventListener("appinstalled", done);
+    };
+  }, []);
+  // "/" writes a new task, Ctrl or Cmd+K searches. Can be turned off in Settings.
+  useEffect(() => {
+    if (shortcuts !== "on") return;
+    const press = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement).closest?.(
+        "input, textarea, select, [contenteditable]",
+      );
+      const search = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k";
+      const write = e.key === "/" && !typing && !e.ctrlKey && !e.metaKey;
+      if ((!search && !write) || document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      const field = () =>
+        document.querySelector<HTMLElement>(
+          search ? ".search input" : ".composer textarea",
+        );
+      // Already on screen: focus at once. Otherwise wait for the page to open.
+      const now = field();
+      if (now?.offsetParent) return now.focus();
+      location.hash = search ? "tasks" : "home";
+      let tries = 0;
+      const wait = setInterval(() => {
+        const next = field();
+        if (next?.offsetParent) next.focus();
+        if (next?.offsetParent || ++tries > 40) clearInterval(wait);
+      }, 50);
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, [shortcuts]);
   const taskId = task?.id,
     state = task?.state;
   useEffect(() => {
@@ -842,7 +1147,9 @@ export default function Workspace() {
       go("tasks/" + result.id);
     });
   }
-  function dictate() {
+  function dictate(
+    put = (words: string) => write((draft + " " + words).trim()),
+  ) {
     type Speech = {
       lang: string;
       start: () => void;
@@ -859,12 +1166,17 @@ export default function Workspace() {
     if (!confirm(t("consent"))) return;
     const s = new S();
     s.lang = lang ? "id-ID" : "en-US";
-    s.onresult = (e) =>
-      write((draft + " " + e.results[0][0].transcript).trim());
+    s.onresult = (e) => put(e.results[0][0].transcript);
     s.onerror = () => msg("unsupported");
     s.onend = () => listen(false);
     listen(true);
     s.start();
+  }
+  // Ctrl or Cmd+Enter sends a staff request; Enter alone starts a new line.
+  function quickSend(e: KeyPress<HTMLTextAreaElement>) {
+    if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    e.currentTarget.form?.requestSubmit();
   }
   function attach(f?: File) {
     if (!f) return;
@@ -889,6 +1201,7 @@ export default function Workspace() {
   ) {
     return (
       <button
+        type="button"
         className={cls}
         title={t(label)}
         aria-label={t(label)}
@@ -935,7 +1248,15 @@ export default function Workspace() {
       <section className="welcome">
         <img className="fox" src="/fox.svg" alt="" />
         <h1 dir="auto">{t("question")}</h1>
-        <div className="composer">
+        <div
+          className="composer"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            if (!e.dataTransfer.files.length) return;
+            e.preventDefault();
+            attach(e.dataTransfer.files[0]);
+          }}
+        >
           {upload && (
             <button className="chip" onClick={() => setUpload(undefined)}>
               {upload.name}
@@ -963,6 +1284,12 @@ export default function Workspace() {
               }
             }}
           />
+          {draft.length >= 6000 && (
+            <p className="counter">
+              {new Intl.NumberFormat(language).format(draft.length)} /{" "}
+              {new Intl.NumberFormat(language).format(8000)}
+            </p>
+          )}
           <div className="toolbar">
             <input
               hidden
@@ -994,7 +1321,7 @@ export default function Workspace() {
             {button(
               "voice",
               <Mic />,
-              dictate,
+              () => dictate(),
               recording ? "icon active" : "icon",
             )}
             <button
@@ -1018,7 +1345,9 @@ export default function Workspace() {
             <X />
           </button>
         )}
+        {store && start(store)}
         {store && today(store)}
+        {store && recent(store)}
         <div className="suggest">
           <div className="subhead">
             {t("examples")}
@@ -1134,6 +1463,74 @@ export default function Workspace() {
     return g?.open
       ? t("aiOn").replace("{model}", g.model).replace("{cap}", money(g.taskCap))
       : t("gateway");
+  }
+  // First steps for a new workspace. Hidden when all are done or dismissed.
+  function start(data: Snapshot) {
+    const steps: [string, boolean, string][] = [
+      ["startTask", data.tasks.length > 0, "home"],
+      ["startProfile", data.profileSet, "settings"],
+      ["startAi", !!data.gateway?.open, "settings"],
+      ["startRoutine", data.automations.length > 0, "automations"],
+    ];
+    if (started || steps.every(([, ok]) => ok)) return null;
+    return (
+      <section className="start" aria-labelledby="start">
+        <div className="subhead">
+          <span id="start">{t("startTitle")}</span>
+          {button("startHide", <X />, () => setStarted("1"))}
+        </div>
+        <ol>
+          {steps.map(([k, ok, where]) => (
+            <li key={k} className={ok ? "done" : undefined}>
+              {ok ? (
+                <span>
+                  <Check aria-label={t("completed")} />
+                  {t(k)}
+                </span>
+              ) : (
+                <button
+                  className="link"
+                  onClick={() =>
+                    where === "home" ? input.current?.focus() : go(where)
+                  }
+                >
+                  {t(k)}
+                  <ArrowUpRight />
+                </button>
+              )}
+            </li>
+          ))}
+        </ol>
+      </section>
+    );
+  }
+  function recent(data: Snapshot) {
+    const list = data.tasks
+      .filter(
+        (r) => r.state === "completed" && !["brief", "recap"].includes(r.kind),
+      )
+      .slice(0, 3);
+    if (!list.length) return null;
+    return (
+      <section className="recent" aria-labelledby="recent">
+        <div className="subhead">
+          <span id="recent">{t("recent")}</span>
+        </div>
+        {list.map((r) => (
+          <button
+            key={r.id}
+            className="row"
+            onClick={() => go("tasks/" + r.id)}
+          >
+            <span className="title">
+              {r.prompt.slice(0, 80)}
+              <small>{ago(r.created)}</small>
+            </span>
+            <ArrowUpRight />
+          </button>
+        ))}
+      </section>
+    );
   }
   function today(data: Snapshot) {
     const isBrief = (r: Task) =>
@@ -1308,7 +1705,7 @@ export default function Workspace() {
         {preview &&
           ["text/markdown", "text/plain", "text/csv", "text/html"].includes(
             f.mime,
-          ) && <Preview id={f.id} mime={f.mime} />}
+          ) && <Preview id={f.id} mime={f.mime} t={t} />}
         <a className="row" download href={url + "artifacts/" + f.id}>
           <FileText />
           <span>
@@ -1341,29 +1738,93 @@ export default function Workspace() {
     );
   }
   function tasks(data: Snapshot) {
-    if (!task)
-      return (
-        <>
-          <button className="primary" onClick={() => go("home")}>
-            <Plus />
-            {t("new")}
-          </button>
-          {!data.tasks.length && <p>{t("empty")}</p>}
-          {data.tasks.map((r) => (
+    const needle = query.trim().toLowerCase();
+    const found = data.tasks.filter(
+      (r) =>
+        (!filter ||
+          (filter === "pinned"
+            ? r.pinned
+            : [r.state, r.role].includes(filter))) &&
+        (!needle ||
+          r.prompt.toLowerCase().includes(needle) ||
+          t(r.state).toLowerCase().includes(needle) ||
+          (r.role &&
+            t("staff_" + r.role)
+              .toLowerCase()
+              .includes(needle))),
+    );
+    const filters = [
+      ["", t("filterAll")],
+      ["pinned", t("favorite")],
+      ["blocked", t("blocked")],
+      ["completed", t("completed")],
+      ...["it", "cs", "marketing", "qa"]
+        .filter((r) => data.tasks.some((x) => x.role === r))
+        .map((r) => [r, t("staff_" + r)]),
+    ];
+    const list = (
+      <>
+        <button className="primary" onClick={() => go("home")}>
+          <Plus />
+          {t("new")}
+        </button>
+        {!data.tasks.length && <p>{t("empty")}</p>}
+        {data.tasks.length > 0 && (
+          <>
+            <label className="search">
+              <Search aria-hidden />
+              <input
+                type="search"
+                aria-label={t("searchTasks")}
+                placeholder={t("searchTasks")}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+            <div className="filters" role="group" aria-label={t("filterLabel")}>
+              {filters.map(([k, label]) => (
+                <button
+                  key={k}
+                  className="secondary"
+                  aria-pressed={filter === k}
+                  onClick={() => setFilter(k)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {data.tasks.length > 0 && !found.length && <p>{t("noMatch")}</p>}
+        <div className="tasklist">
+          {found.map((r) => (
             <button
               key={r.id}
               className="row"
+              aria-current={r.id === task?.id ? "true" : undefined}
               onClick={() => go("tasks/" + r.id)}
             >
               <span className="title">
+                {r.pinned && <Star aria-label={t("favorite")} />}
                 {r.prompt.slice(0, 100)}
-                <small>{date(r.created)}</small>
+                <small title={date(r.created)}>{ago(r.created)}</small>
               </span>
               {status(r.state)}
             </button>
           ))}
-        </>
-      );
+        </div>
+      </>
+    );
+    if (!task) return list;
+    return (
+      <div className="panes">
+        {/* Shown beside the result on tablets, open foldables and computers. */}
+        <div className="list">{list}</div>
+        <div className="detail">{detail(task)}</div>
+      </div>
+    );
+  }
+  function detail(task: Detail) {
     const actions =
       task.state === "paused"
         ? ["resume", "cancel"]
@@ -1415,6 +1876,48 @@ export default function Workspace() {
               {t("promote")}
             </button>
           )}
+          <button
+            className="secondary"
+            aria-pressed={!!task.pinned}
+            disabled={busy}
+            onClick={() =>
+              perform(async () => {
+                const { pinned } = await api("tasks/" + task.id + "/pin", {
+                  pinned: !task.pinned,
+                });
+                select({ ...task, pinned });
+                await refresh();
+              })
+            }
+          >
+            <Star />
+            {t("favorite")}
+          </button>
+          {terminal.includes(task.state) && task.state !== "paused" && (
+            <button
+              className="secondary"
+              disabled={busy}
+              onClick={() =>
+                perform(async () => {
+                  const { id } = await api("tasks", {
+                    requestId: crypto.randomUUID(),
+                    prompt: task.prompt,
+                    kind: task.kind,
+                    mode: task.mode,
+                    project: task.project,
+                    attachment: task.attachment ?? null,
+                    ...(task.role
+                      ? { role: task.role, source: task.source ?? null }
+                      : {}),
+                  });
+                  go("tasks/" + id);
+                })
+              }
+            >
+              <RotateCcw />
+              {t("again")}
+            </button>
+          )}
           {actions.map((a) => (
             <button
               className="secondary"
@@ -1432,6 +1935,63 @@ export default function Workspace() {
           ))}
         </div>
         {files(task.files, true)}
+        {task.role && task.state === "completed" && (
+          <section className="staffnext">
+            <div className="actions" role="group" aria-label={t("rateLabel")}>
+              <span>{t("rateLabel")}</span>
+              {([true, false] as const).map((good) => (
+                <button
+                  key={String(good)}
+                  className="secondary"
+                  aria-pressed={task.rating === (good ? 1 : -1)}
+                  disabled={busy}
+                  onClick={() =>
+                    perform(async () => {
+                      const r = await api("tasks/" + task.id + "/rate", {
+                        good,
+                      });
+                      select({ ...task, rating: good ? 1 : -1 });
+                      setRated({
+                        task: task.id,
+                        note: r.learned ? "rateLearned" : "rateThanks",
+                      });
+                    })
+                  }
+                >
+                  {good ? <ThumbsUp /> : <ThumbsDown />}
+                  {t(good ? "rateGood" : "rateBad")}
+                </button>
+              ))}
+            </div>
+            {rated.task === task.id && <p role="status">{t(rated.note)}</p>}
+            <form
+              key={task.id}
+              onSubmit={submit((f) =>
+                send(
+                  String(f.get("follow") ?? ""),
+                  "auto",
+                  false,
+                  task.role!,
+                  task.id,
+                ),
+              )}
+            >
+              <label>
+                {t("followUp").replace("{staff}", t("staff_" + task.role))}
+                <textarea
+                  name="follow"
+                  required
+                  maxLength={8000}
+                  placeholder={t("followHint")}
+                  onKeyDown={quickSend}
+                />
+              </label>
+              <button className="primary" disabled={busy}>
+                {t("sendStaff")}
+              </button>
+            </form>
+          </section>
+        )}
         <h2>{t("history")}</h2>
         <ol aria-live="polite">
           {task.events.map((e) => (
@@ -1493,10 +2053,21 @@ export default function Workspace() {
           ["it", Wrench],
           ["cs", Headset],
           ["marketing", Megaphone],
+          ["qa", FlaskConical],
         ] as const;
         return (
           <>
             <p>{t("officeAbout")}</p>
+            <p>
+              {t("officeLimit").replace("{limit}", money(data.usage.limit))}
+              {data.gateway?.taskCap
+                ? " " +
+                  t("officeTaskCap").replace(
+                    "{cap}",
+                    money(data.gateway.taskCap),
+                  )
+                : ""}
+            </p>
             {!data.gateway?.open && (
               <p role="status" className="status blocked">
                 <TriangleAlert aria-hidden />
@@ -1507,55 +2078,94 @@ export default function Workspace() {
                 </button>
               </p>
             )}
-            {staff.map(([role, Icon]) => {
-              const recent = data.tasks
-                .filter((r) => r.role === role)
-                .slice(0, 3);
-              return (
-                <section className={"record staff r-" + role} key={role}>
-                  <div className="stafftitle">
-                    <span className="tile">
-                      <Icon />
-                    </span>
-                    <span>
-                      <strong>{t("staff_" + role)}</strong>
-                      <small>{t("staffAbout_" + role)}</small>
-                    </span>
-                  </div>
-                  <form
-                    onSubmit={submit((f) =>
-                      send(String(f.get("ask") ?? ""), "auto", false, role),
-                    )}
-                  >
-                    <label>
-                      {t("askStaff")}
-                      <textarea
-                        name="ask"
-                        required
-                        maxLength={8000}
-                        placeholder={t("staffHint_" + role)}
-                      />
-                    </label>
-                    <button className="primary" disabled={busy}>
-                      {t("sendStaff")}
-                    </button>
-                  </form>
-                  {recent.map((r) => (
-                    <button
-                      key={r.id}
-                      className="row"
-                      onClick={() => go("tasks/" + r.id)}
-                    >
-                      <span className="title">
-                        {r.prompt.slice(0, 80)}
-                        <small>{date(r.created)}</small>
+            <div className="stafflist">
+              {staff.map(([role, Icon]) => {
+                const recent = data.tasks
+                  .filter((r) => r.role === role)
+                  .slice(0, 3);
+                return (
+                  <section className={"record staff r-" + role} key={role}>
+                    <div className="stafftitle">
+                      <span className="tile">
+                        <Icon />
                       </span>
-                      {status(r.state)}
-                    </button>
-                  ))}
-                </section>
-              );
-            })}
+                      <span>
+                        <strong>{t("staff_" + role)}</strong>
+                        <small>{t("staffAbout_" + role)}</small>
+                      </span>
+                    </div>
+                    <form
+                      onSubmit={submit((f) =>
+                        send(String(f.get("ask") ?? ""), "auto", false, role),
+                      )}
+                    >
+                      <label>
+                        {t("askStaff")}
+                        <textarea
+                          name="ask"
+                          required
+                          maxLength={8000}
+                          placeholder={t("staffHint_" + role)}
+                          onKeyDown={quickSend}
+                        />
+                      </label>
+                      <div
+                        className="chips"
+                        role="group"
+                        aria-label={t("examples")}
+                      >
+                        {[1, 2].map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            className="chip"
+                            onClick={(e) => {
+                              const area = e.currentTarget.form!.ask;
+                              area.value = t("chip_" + role + n);
+                              area.focus();
+                            }}
+                          >
+                            {t("chip_" + role + n)}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="actions">
+                        <button className="primary" disabled={busy}>
+                          {t("sendStaff")}
+                        </button>
+                        <button
+                          type="button"
+                          className="icon"
+                          title={t("voice")}
+                          aria-label={t("voice")}
+                          onClick={(e) => {
+                            const area = e.currentTarget.form!.ask;
+                            dictate((words) => {
+                              area.value = (area.value + " " + words).trim();
+                            });
+                          }}
+                        >
+                          <Mic />
+                        </button>
+                      </div>
+                    </form>
+                    {recent.map((r) => (
+                      <button
+                        key={r.id}
+                        className="row"
+                        onClick={() => go("tasks/" + r.id)}
+                      >
+                        <span className="title">
+                          {r.prompt.slice(0, 80)}
+                          <small>{date(r.created)}</small>
+                        </span>
+                        {status(r.state)}
+                      </button>
+                    ))}
+                  </section>
+                );
+              })}
+            </div>
           </>
         );
       }
@@ -1805,10 +2415,10 @@ export default function Workspace() {
         return (
           <>
             <h2>{t("monthly")}</h2>
-            <h1>
+            <p className="figure">
               {money(data.usage.limit - data.usage.spent - data.usage.held)}{" "}
               {t("left")}
-            </h1>
+            </p>
             <progress
               aria-label={t("monthly")}
               max={data.usage.limit}
@@ -1832,6 +2442,21 @@ export default function Workspace() {
                 {t("budgetUsed")}
               </p>
             )}
+            <section className="bystaff">
+              <h2>{t("byStaff")}</h2>
+              {!data.byStaff.length && <p>{t("byStaffEmpty")}</p>}
+              {data.byStaff.map((r) => (
+                <div className="row" key={r.role}>
+                  <span>
+                    {r.role ? t("staff_" + r.role) : "Devanira"}
+                    <small>
+                      {t("requestCount").replace("{n}", String(r.requests))}
+                    </small>
+                  </span>
+                  <strong>{money(r.cost)}</strong>
+                </div>
+              ))}
+            </section>
             <p>{t("notice")}</p>
             <p>{aiNote()}</p>
             {data.gateway?.open && (
@@ -1888,6 +2513,42 @@ export default function Workspace() {
       case "settings":
         return (
           <>
+            <nav className="toc" aria-label={t("tocLabel")}>
+              {[
+                "statusTitle",
+                "installTitle",
+                "profileTitle",
+                "archiveTitle",
+                "exportTitle",
+                "aiTitle",
+                "notifications",
+                "memory",
+              ].map((k) => (
+                <button
+                  key={k}
+                  className="chip"
+                  onClick={() => {
+                    const h = document.getElementById("s-" + k);
+                    h?.scrollIntoView();
+                    h?.focus({ preventScroll: true });
+                  }}
+                >
+                  {t(k)}
+                </button>
+              ))}
+            </nav>
+            <label className="row">
+              {t("textSize")}
+              <select
+                name="textsize"
+                value={textSize}
+                onChange={(e) => setTextSize(e.target.value)}
+              >
+                <option value="">{t("sizeNormal")}</option>
+                <option value="112.5%">{t("sizeLarge")}</option>
+                <option value="125%">{t("sizeLarger")}</option>
+              </select>
+            </label>
             <label className="row">
               {t("theme")}
               <select value={theme} onChange={(e) => setTheme(e.target.value)}>
@@ -1915,18 +2576,73 @@ export default function Workspace() {
                 <option value="rtl">RTL</option>
               </select>
             </label>
-            <h2>{t("archiveTitle")}</h2>
+            <label className="reveal">
+              <input
+                type="checkbox"
+                checked={shortcuts === "on"}
+                onChange={(e) => setShortcuts(e.target.checked ? "on" : "off")}
+              />
+              {t("shortcutsLabel")}
+            </label>
+            <h2 id="s-statusTitle" tabIndex={-1}>
+              {t("statusTitle")}
+            </h2>
+            <SystemStatus t={t} ai={data.gateway} />
+            <p>
+              {t("version")} {process.env.APP_VERSION}
+            </p>
+            <h2 id="s-installTitle" tabIndex={-1}>
+              {t("installTitle")}
+            </h2>
+            {installed ? (
+              <p>{t("installDone")}</p>
+            ) : install ? (
+              <button
+                className="primary"
+                onClick={() => {
+                  install.prompt().catch(() => {});
+                  setInstall(undefined);
+                }}
+              >
+                <Smartphone />
+                {t("installButton")}
+              </button>
+            ) : (
+              <p>{t(apple ? "installApple" : "installOther")}</p>
+            )}
+            <h2 id="s-profileTitle" tabIndex={-1}>
+              {t("profileTitle")}
+            </h2>
+            <p>{t("profileAbout")}</p>
+            <BusinessProfile t={t} />
+            <h2 id="s-archiveTitle" tabIndex={-1}>
+              {t("archiveTitle")}
+            </h2>
             <ArchiveSettings t={t} />
-            <h2>{t("aiTitle")}</h2>
+            <h2 id="s-exportTitle" tabIndex={-1}>
+              {t("exportTitle")}
+            </h2>
+            <p>{t("exportAbout")}</p>
+            <a className="secondary export" download href={url + "export"}>
+              <Download />
+              {t("exportButton")}
+            </a>
+            <h2 id="s-aiTitle" tabIndex={-1}>
+              {t("aiTitle")}
+            </h2>
             <KilatinSettings
               t={t}
               status={data.gateway}
               date={date}
               onSaved={() => setTimeout(() => refresh().catch(report), 31000)}
             />
-            <h2>{t("notifications")}</h2>
+            <h2 id="s-notifications" tabIndex={-1}>
+              {t("notifications")}
+            </h2>
             {notifications(data)}
-            <h2>{t("memory")}</h2>
+            <h2 id="s-memory" tabIndex={-1}>
+              {t("memory")}
+            </h2>
             <form
               onSubmit={submit((f) =>
                 mutate("memory", {
@@ -1972,6 +2688,14 @@ export default function Workspace() {
           <>
             <p>{t("guide")}</p>
             <p>{aiNote()}</p>
+            <h2>{t("faqTitle")}</h2>
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <details key={n}>
+                <summary>{t("faqQ" + n)}</summary>
+                <p>{t("faqA" + n)}</p>
+              </details>
+            ))}
+            <h2>{t("examples")}</h2>
             {examples.map((e, i) => (
               <button
                 className="row"
@@ -1990,9 +2714,13 @@ export default function Workspace() {
         );
     }
   }
+  const title = (
+    <title>{(task ? task.prompt.slice(0, 60) : t(page)) + " · Devanira"}</title>
+  );
   if (locked)
     return (
       <main className="locked">
+        <title>Devanira</title>
         <form
           onSubmit={submit((f) =>
             perform(async () => {
@@ -2041,6 +2769,18 @@ export default function Workspace() {
     );
   return (
     <div className={"shell " + (slim ? "slim" : "")}>
+      {title}
+      {/* Not a real fragment link: the address hash belongs to the app's pages. */}
+      <a
+        className="skip"
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault();
+          document.querySelector<HTMLElement>("main")?.focus();
+        }}
+      >
+        {t("skip")}
+      </a>
       <aside>{navigation()}</aside>
       <dialog
         aria-label={t("menu")}
@@ -2049,9 +2789,14 @@ export default function Workspace() {
       >
         {drawer && <div className="drawer">{navigation()}</div>}
       </dialog>
-      <main>
+      <main tabIndex={-1}>
         <header>
-          {button("menu", <PanelLeft />, () => setSlim(!slim), "icon desktop")}
+          {button(
+            "menu",
+            <PanelLeft />,
+            () => setNarrow(slim ? "" : "1"),
+            "icon desktop",
+          )}
           {button("menu", <Menu />, () => setDrawer(true), "icon mobile")}
           <span className="crumb">{t(page)}</span>
           <span className="wordmark">Devanira</span>
@@ -2061,6 +2806,12 @@ export default function Workspace() {
           )}
           {button("help", <CircleHelp />, () => go("help"), "icon desktop")}
         </header>
+        {!online && (
+          <p className="offline" role="status">
+            <WifiOff aria-hidden />
+            {t("offlineNow")}
+          </p>
+        )}
         {message && (
           <div className="notice" role="alert">
             <Info />
@@ -2071,7 +2822,12 @@ export default function Workspace() {
         {page === "home" ? (
           home()
         ) : (
-          <section className="content">
+          <section
+            className={
+              "content" +
+              (page === "office" || (page === "tasks" && task) ? " wide" : "")
+            }
+          >
             {!(page === "tasks" && task) && <h1>{t(page)}</h1>}
             {store ? panel(store) : <p role="status">{t("loading")}</p>}
           </section>

@@ -83,7 +83,7 @@ export async function transition(owner: string, id: string, action: string) {
 export async function snapshot(owner: string) {
   const sql = await migrate();
   const tasks =
-    await sql`select id,prompt,kind,state,detail,mode,project,role,source,created from tasks where owner=${owner} order by created desc limit 100`;
+    await sql`select id,prompt,kind,state,detail,mode,project,role,source,pinned,created from tasks where owner=${owner} order by pinned desc, created desc limit 100`;
   const files =
     await sql`select id,task,name,created,mime from files where owner=${owner} order by created desc limit 250`;
   const rows =
@@ -102,8 +102,18 @@ export async function snapshot(owner: string) {
             : new URL(r.data.endpoint).host,
       },
     }));
+  const byStaff =
+    await sql`select coalesce(t.role,'') as role, sum(coalesce(l.actual,l.reserved))::int as cost, count(*)::int as requests
+      from ledger l join tasks t on t.owner=l.owner and t.id=l.task
+      where l.owner=${owner} and (l.actual is null or date_trunc('month',now() at time zone 'UTC')::date in (l.month,l.settled_month))
+      group by 1 order by cost desc`;
   return {
-    tasks,
+    byStaff,
+    profileSet: rows.some((r) => r.collection === "settings" && r.data.profile),
+    // Newest first for every client; favourites are only marked.
+    tasks: [...tasks].sort(
+      (a, b) => +new Date(b.created) - +new Date(a.created),
+    ),
     files,
     devices,
     usage: await usage(owner),

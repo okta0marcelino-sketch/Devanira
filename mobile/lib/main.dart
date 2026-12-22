@@ -97,6 +97,8 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
           : 'en');
   late String pending = widget.initial['pending'] ?? '';
   late String mode = widget.initial['mode'] ?? 'auto';
+  // Empty means Devanira itself; otherwise an office staff role.
+  String staff = '';
   late bool connected = widget.initial['token']?.isNotEmpty == true;
   String message = '';
   List rows = [];
@@ -321,7 +323,8 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
     final created = await client.call(Routes.tasks, {
       'requestId': pending,
       'prompt': draft.text,
-      'mode': mode,
+      'mode': staff.isEmpty ? mode : 'auto',
+      if (staff.isNotEmpty) 'role': staff,
     });
     if (!mounted) return;
     draft.clear();
@@ -353,6 +356,35 @@ class _DevaniraState extends State<Devanira> with WidgetsBindingObserver {
             labelText: t('Describe a task', 'Tulis tugas'),
           ),
         ),
+        DropdownButtonFormField<String>(
+          initialValue: staff,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: t('Send to', 'Kirim ke')),
+          items: [
+            DropdownMenuItem(
+              value: '',
+              child: Text(t('General assistant', 'Asisten umum')),
+            ),
+            const DropdownMenuItem(value: 'it', child: Text('IT Support')),
+            const DropdownMenuItem(
+              value: 'cs',
+              child: Text('Customer Service'),
+            ),
+            const DropdownMenuItem(
+              value: 'marketing',
+              child: Text('Marketing'),
+            ),
+            const DropdownMenuItem(value: 'qa', child: Text('QA Tester')),
+          ],
+          onChanged: busy
+              ? null
+              : (v) => setState(() {
+                  staff = v!;
+                  pending = '';
+                  persist('pending', '');
+                }),
+        ),
+        const SizedBox(height: 12),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           spacing: 12,

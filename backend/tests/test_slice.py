@@ -1,8 +1,10 @@
 """The whole path from registration to CRM, over the public API."""
 
+from datetime import date
+
 from sqlalchemy import func, select
 
-from app import jobs
+from app import discovery, jobs
 from app.models import AgentTask, Message, PolicyDecision
 
 
@@ -90,3 +92,42 @@ def test_test_run_reads_three_companies_and_drafts_nothing(person):
     p.post(f"/agents/{a}/run", {"test": True}, 202)
     jobs.drain()
     assert len(p.get("/companies")["items"]) == 3 and p.get("/drafts")["items"] == []
+
+
+def test_an_agent_may_cover_every_industry(person):
+    p = person().prepare()
+    every = [i["code"] for i in p.get("/taxonomy")["items"]]
+    assert len(every) > 60
+    a = p.post("/agents", {"name": "All", "countries": ["ZZ"], "industries": every}, 201)
+    assert len(a["industries"]) == len(every)
+    p.post(f"/agents/{a['id']}/run", {"test": True}, 202)
+    jobs.drain()
+    assert len(p.get("/companies")["items"]) == 3
+
+
+def test_a_long_choice_is_searched_in_turns():
+    items = list(range(94))
+    seen = {x for d in range(1, 48) for x in discovery.turn(items, 4, date.fromordinal(740000 + d))}
+    assert seen == set(items)
+    assert all(len(discovery.turn(items, 4, date.fromordinal(740000 + d))) == 4 for d in range(100))
+    assert discovery.turn([1, 2], 4) == [1, 2]
+
+
+def test_none_chosen_means_every_industry_for_a_real_source(person, config, monkeypatch):
+    config(search_brave_key="k")
+    asked = []
+    monkeypatch.setitem(discovery.SOURCES, "brave", lambda a, industries: asked.append({i.code for i in industries}) or [])
+    p = person().prepare()
+    base = {"name": "Real", "countries": ["ID"], "source": "brave"}
+    a = p.post("/agents", base, 201)["id"]
+
+    def search(**more):
+        p.call("PUT", f"/agents/{a}", base | more)
+        p.post(f"/agents/{a}/run", {"test": True}, 202)
+        jobs.drain()
+        return asked.pop()
+
+    every = search()
+    assert "hotel" in every and "government" not in every and len(every) > 60
+    assert search(keywords=["villa"]) == set()
+    assert search(industries=["hotel"]) == {"hotel"}

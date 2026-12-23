@@ -220,6 +220,12 @@ def discover(job):
     with tenant_tx(job["tenant"]) as db:
         a = db.get_one(AgentConfig, UUID(job["input"]["agent"]))
         industries = chosen_industries(db, a)
+        if a.source != "demo":
+            if not a.industries and (a.source == "openstreetmap" or not a.keywords):
+                industries = list(db.scalars(select(Industry)))  # none chosen means every industry
+            # A group is a heading, not something to search for. Public bodies get no outreach.
+            groups = {i.parent for i in industries}
+            industries = sorted((i for i in industries if i.code not in groups and not i.public_body), key=lambda i: i.code)
         db.expunge_all()
     found = discovery.SOURCES[a.source](a, industries)
     new = 0

@@ -110,6 +110,13 @@ await step("the wizard creates an agent, and it runs through the real queue", as
   await field("Search industries").fill("hotel");
   await page.getByRole("checkbox").first().waitFor();
   await field("Search industries").fill("");
+  // Choosing everything must work: this once stopped at 60 industries.
+  for (const g of await page.locator("main details").all()) {
+    await g.locator("summary").click();
+    await g.getByRole("checkbox").first().check();
+  }
+  assert.ok(await page.locator("main details").first().getByRole("checkbox").nth(1).isDisabled());
+  await page.screenshot({ path: process.env.SHOTS ? process.env.SHOTS + "/wizard-everything.png" : "/dev/null", type: "png" });
   await button("Next").click();
   await field("Campaign for the drafts").selectOption({ label: "Demo campaign" });
   await button("Next").click();

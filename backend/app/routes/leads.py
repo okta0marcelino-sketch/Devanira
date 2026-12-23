@@ -218,7 +218,7 @@ class AgentIn(Body):
     name: Text
     goal: str = Field("", max_length=500)
     countries: list[str] = Field(min_length=1, max_length=20)
-    industries: list[str] = Field(default_factory=list, max_length=60)
+    industries: list[str] = Field(default_factory=list, max_length=2000)
     keywords: list[Text] = Field(default_factory=list, max_length=10)
     source: Literal["demo", "brave", "openstreetmap"] = "demo"
     language: Literal["en", "id"] = "en"

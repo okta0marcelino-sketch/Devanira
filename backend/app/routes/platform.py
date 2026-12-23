@@ -351,7 +351,9 @@ def alive():
 def ready():
     from datetime import timedelta
 
-    from ..jobs import celery
+    from redis.exceptions import RedisError
+
+    from ..jobs import ALIVE, client
 
     checks = {}
     try:
@@ -362,11 +364,11 @@ def ready():
     except Exception:  # noqa: BLE001
         checks["database"] = False
     try:
-        with celery.connection_for_read() as conn:
-            conn.ensure_connection(max_retries=1, timeout=2)
+        with client() as redis:
+            checks["worker"] = bool(redis.exists(ALIVE))
         checks["broker"] = True
-    except Exception:  # noqa: BLE001
-        checks["broker"] = False
+    except RedisError:
+        checks["broker"] = checks["worker"] = False
     ok = all(checks.values())
     return JSONResponse({"ok": ok, "checks": checks}, 200 if ok else 503)
 

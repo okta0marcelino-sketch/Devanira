@@ -11,6 +11,7 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 from celery import Celery
+from redis import Redis
 from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -23,6 +24,7 @@ from .models import AgentTask, DeadLetter, Outbox, Workspace
 
 log = logging.getLogger("prospectra.jobs")
 LEASE = timedelta(minutes=3)
+ALIVE = "prospectra:worker"
 PER_TENANT = 3  # tasks of one workspace that may run at the same time
 
 celery = Celery("prospectra", broker=settings().redis_url)
@@ -60,6 +62,11 @@ def enqueue(
             db.add(Outbox(tenant_id=tenant, topic="task", payload={"id": str(row)}))
         return row
     return db.scalar(select(AgentTask.id).where(AgentTask.idempotency_key == key))
+
+
+def client():
+    """The Redis behind the broker, for the worker's sign of life."""
+    return Redis.from_url(settings().redis_url, socket_timeout=2, socket_connect_timeout=2)
 
 
 def relay(limit: int = 200) -> int:
@@ -169,6 +176,8 @@ def run_task(tenant: str, task_id: str) -> None:
 @celery.task(name="prospectra.relay")
 def relay_task() -> None:
     relay()
+    with client() as redis:
+        redis.set(ALIVE, "1", ex=240)  # longer than the longest task
 
 
 @celery.task(name="prospectra.sweep")

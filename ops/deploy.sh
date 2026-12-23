@@ -54,6 +54,8 @@ main() {
 healthy() {
   local port
   port=$(setting API_PORT)
+  # Forget the old worker's sign of life, so only the new one counts.
+  dc exec -T redis redis-cli del prospectra:worker >/dev/null
   for _ in $(seq 20); do
     curl -fsS --max-time 5 "http://127.0.0.1:$port/v1/health/ready" >/dev/null 2>&1 && return
     sleep 3

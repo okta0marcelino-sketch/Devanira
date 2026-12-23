@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import AwareDatetime, Field, HttpUrl
 from sqlalchemy import func, select, text
 
-from .. import billing, delivery, inbox, privacy
+from .. import ai, billing, delivery, drafting, inbox, privacy
 from ..access import Caller, Ctx, admin, client_ip, limited, need
 from ..config import settings
 from ..db import now, system_tx, tenant_tx
@@ -247,6 +247,41 @@ def platform_live(body: LiveFlag, c: Caller = Depends(admin)):
         set_flag(db, "live_outbound", {"on": body.on})
         audit(db, c.user, "platform_live_on" if body.on else "platform_live_off", reason=body.reason)
     return {"on": body.on}
+
+
+class AiIn(Body):
+    on: bool
+    key: str = Field("", max_length=300, pattern=r"^[\x21-\x7e]*$")
+    model: str = Field("", max_length=200)
+
+
+@router.get("/admin/ai")
+def ai_setup(c: Caller = Depends(admin)):
+    """Never returns the key, only its last characters."""
+    s = settings()
+    with system_tx() as db:
+        v = dict(flag(db, "ai"))
+    if s.ai_key:
+        return {"on": s.ai_enabled, "on_server": True, "ends": s.ai_key[-4:], "model": s.ai_model, "models": []}
+    try:
+        models = ai.catalog()
+    except Problem:
+        models = []  # turning it off must work without the price list
+    return {"on": bool(v.get("on")), "on_server": False, "ends": v.get("ends"), "model": v.get("model"),
+            "priced_at": v.get("priced_at"), "models": models}
+
+
+@router.put("/admin/ai")
+def ai_save(body: AiIn, c: Caller = Depends(admin)):
+    with system_tx() as db:
+        ai.save(db, body.on, body.key, body.model)
+        audit(db, c.user, "ai_on" if body.on else "ai_off", model=body.model, new_key=bool(body.key))
+    return {}
+
+
+@router.post("/admin/ai/test")
+def ai_test(c: Caller = Depends(admin), x: Ctx = need("read")):
+    return drafting.trial(x.tenant)
 
 
 class SpaceState(Body):

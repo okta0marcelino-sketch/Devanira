@@ -193,7 +193,7 @@ export function Company({ id }: { id: string }) {
                 <p className="mb-4 flex items-baseline gap-2"><span className="num font-serif text-5xl">{c.score.total}</span><span className="text-slate">{t("of 100")} · {t(BAND[c.score.band]!)}</span></p>
                 <ul className="grid gap-3">
                   {c.score.parts.map((p) => (
-                    <li key={p.part}><div className="flex justify-between text-sm"><span className="font-medium">{t(PART[p.part]!)}</span><span className="num text-slate">{p.points}/{p.weight}</span></div><Meter value={p.points} max={p.weight} label={`${p.points}/${p.weight}`} /></li>
+                    <li key={p.part}><div className="flex justify-between text-sm"><span className="font-medium">{t(PART[p.part]!)}</span><span className="num text-slate">{p.points}/{p.weight}</span></div><Meter limit={false} value={p.points} max={p.weight} label={`${p.points}/${p.weight}`} /></li>
                   ))}
                 </ul>
                 <p className="mt-4 text-sm text-slate">{t("The score orders your work. It never allows an email by itself.")}</p>

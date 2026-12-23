@@ -147,11 +147,11 @@ export const Panel = ({ children, className = "" }: { children: ReactNode; class
   <div className={`rounded-lg border border-line bg-surface ${className}`}>{children}</div>
 );
 
-export function Meter({ value, max, label }: { value: number; max: number; label: string }) {
+export function Meter({ value, max, label, limit = true }: { value: number; max: number; label: string; limit?: boolean }) {
   const part = max ? Math.min(100, (value / max) * 100) : 0;
   return (
     <svg role="img" aria-label={label} viewBox="0 0 100 3" preserveAspectRatio="none" className="h-1.5 w-full overflow-hidden rounded-full bg-sunken">
-      <rect width={part} height="3" className={part >= 90 ? "fill-wine" : "fill-brand"} />
+      <rect width={part} height="3" className={limit && part >= 90 ? "fill-wine" : "fill-brand"} />
     </svg>
   );
 }

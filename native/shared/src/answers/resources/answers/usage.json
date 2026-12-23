@@ -1,0 +1,10 @@
+{
+ "ai_usd_micro": {
+  "used": 0,
+  "limit": 100000
+ },
+ "research": {
+  "used": 6,
+  "limit": 10
+ }
+}

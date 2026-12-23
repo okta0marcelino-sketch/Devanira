@@ -1,0 +1,8 @@
+<resources>
+    <color name="brand">#193C33</color>
+    <style name="App" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/canvas</item>
+        <item name="android:windowSplashScreenBackground" xmlns:tools="http://schemas.android.com/tools" tools:targetApi="31">@color/brand</item>
+    </style>
+    <color name="canvas">#F8F7F4</color>
+</resources>

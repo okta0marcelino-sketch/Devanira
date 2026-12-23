@@ -1,0 +1,36 @@
+{
+ "id": "31fa3a55-9c56-479c-bbcc-4d71ad82cb06",
+ "name": "Rani Pratama",
+ "email": "rani@example.com",
+ "locale": "en",
+ "is_admin": false,
+ "google": false,
+ "apple": false,
+ "password": true,
+ "workspaces": [
+  {
+   "id": "6adaeb8e-8276-485e-8f2e-ae00ecfcbcab",
+   "name": "Lestari Informatika Indonesia",
+   "status": "active",
+   "mode": "draft",
+   "timezone": "Asia/Jakarta",
+   "emergency_stop": false,
+   "role": "owner",
+   "permissions": [
+    "read",
+    "research",
+    "draft",
+    "approve",
+    "crm",
+    "agents",
+    "catalog",
+    "settings",
+    "members",
+    "billing",
+    "compliance",
+    "privacy"
+   ],
+   "plan": "free"
+  }
+ ]
+}

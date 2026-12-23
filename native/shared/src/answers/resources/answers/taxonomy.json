@@ -1,0 +1,176 @@
+{
+ "sectors": [
+  "primary",
+  "secondary",
+  "tertiary",
+  "quaternary",
+  "quinary"
+ ],
+ "items": [
+  {
+   "code": "agency",
+   "parent": "digital",
+   "sector": "quaternary",
+   "names": {
+    "en": "Digital agencies",
+    "id": "Agensi digital"
+   },
+   "aliases": [
+    "creative agency",
+    "web agency"
+   ],
+   "solutions": [
+    "partner",
+    "qa",
+    "maintenance"
+   ],
+   "regulated": false,
+   "public_body": false,
+   "scheme": "PROSPECTRA",
+   "version": "1",
+   "source_codes": {
+    "ISIC4": [
+     "M7310"
+    ]
+   },
+   "custom": false
+  },
+  {
+   "code": "clinic",
+   "parent": "health",
+   "sector": "tertiary",
+   "names": {
+    "en": "Clinics",
+    "id": "Klinik"
+   },
+   "aliases": [
+    "medical clinic",
+    "dokter"
+   ],
+   "solutions": [
+    "booking",
+    "website"
+   ],
+   "regulated": true,
+   "public_body": false,
+   "scheme": "PROSPECTRA",
+   "version": "1",
+   "source_codes": {
+    "ISIC4": [
+     "Q8620"
+    ]
+   },
+   "custom": false
+  },
+  {
+   "code": "freight",
+   "parent": "logistics",
+   "sector": "tertiary",
+   "names": {
+    "en": "Freight forwarding",
+    "id": "Ekspedisi"
+   },
+   "aliases": [
+    "courier",
+    "cargo"
+   ],
+   "solutions": [
+    "dashboard",
+    "website"
+   ],
+   "regulated": false,
+   "public_body": false,
+   "scheme": "PROSPECTRA",
+   "version": "1",
+   "source_codes": {
+    "ISIC4": [
+     "H52"
+    ]
+   },
+   "custom": false
+  },
+  {
+   "code": "government",
+   "parent": "public",
+   "sector": "quinary",
+   "names": {
+    "en": "Government",
+    "id": "Pemerintah"
+   },
+   "aliases": [
+    "public agency",
+    "dinas"
+   ],
+   "solutions": [
+    "procurement",
+    "dashboard"
+   ],
+   "regulated": false,
+   "public_body": true,
+   "scheme": "PROSPECTRA",
+   "version": "1",
+   "source_codes": {
+    "ISIC4": [
+     "O84"
+    ]
+   },
+   "custom": false
+  },
+  {
+   "code": "hotel",
+   "parent": "tourism",
+   "sector": "tertiary",
+   "names": {
+    "en": "Hotels",
+    "id": "Hotel"
+   },
+   "aliases": [
+    "villa",
+    "guest house",
+    "penginapan"
+   ],
+   "solutions": [
+    "booking",
+    "multilingual"
+   ],
+   "regulated": false,
+   "public_body": false,
+   "scheme": "PROSPECTRA",
+   "version": "1",
+   "source_codes": {
+    "ISIC4": [
+     "I5510"
+    ]
+   },
+   "custom": false
+  },
+  {
+   "code": "roastery",
+   "parent": "food_service",
+   "sector": "secondary",
+   "names": {
+    "en": "Coffee roasteries",
+    "id": "Roastery"
+   },
+   "aliases": [
+    "coffee roaster",
+    "sangrai kopi"
+   ],
+   "solutions": [
+    "catalog",
+    "ordering",
+    "inventory"
+   ],
+   "regulated": false,
+   "public_body": false,
+   "scheme": "PROSPECTRA",
+   "version": "1",
+   "source_codes": {
+    "ISIC4": [
+     "C1079"
+    ]
+   },
+   "custom": false
+  }
+ ]
+}

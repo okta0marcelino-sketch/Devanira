@@ -1,0 +1,45 @@
+{
+ "items": [
+  {
+   "kind": "lead_blocked",
+   "data": {
+    "reason": "regulated_review",
+    "company": "2697ad7c-63e1-4251-82b8-7c23c05d26c0"
+   },
+   "read_at": null,
+   "id": "fc08a658-b375-45e3-bc2c-9b0d9a395d51",
+   "created_at": "2026-12-23T05:54:36.999511+00:00"
+  },
+  {
+   "kind": "draft_ready",
+   "data": {
+    "draft": "66d372dd-c34f-4f96-ac9e-00a7f5e45b7f",
+    "company": "1ab42633-b279-4042-b053-c86c9e81f4ba"
+   },
+   "read_at": null,
+   "id": "cd3fa5bc-af52-41dc-835d-e592be97da10",
+   "created_at": "2026-12-23T05:54:36.973629+00:00"
+  },
+  {
+   "kind": "draft_ready",
+   "data": {
+    "draft": "c11b8a28-0598-46ea-9b8f-4c77080b8714",
+    "company": "11213eb4-8d76-40f6-831e-2dea42eb7d36"
+   },
+   "read_at": null,
+   "id": "ef873f16-c339-4ac5-92b7-91d45d53c4d5",
+   "created_at": "2026-12-23T05:54:36.948097+00:00"
+  },
+  {
+   "kind": "draft_ready",
+   "data": {
+    "draft": "58ff287a-d17e-4812-a49c-04f41fb4db8d",
+    "company": "a27c9ede-39e7-4407-85e6-ee216d17f820"
+   },
+   "read_at": null,
+   "id": "55d7e92e-c30b-4918-a965-49382f7dc11a",
+   "created_at": "2026-12-23T05:54:36.898710+00:00"
+  }
+ ],
+ "unread": 4
+}

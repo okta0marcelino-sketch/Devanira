@@ -1,0 +1,177 @@
+{
+ "campaign_id": "52b7e6a3-1d4a-4b91-aa6d-0fa474a9f4bd",
+ "company_id": "a27c9ede-39e7-4407-85e6-ee216d17f820",
+ "contact_id": "e6b8a76a-42bd-4d8e-9470-84f0f2f58da2",
+ "product_id": "31330a24-a43e-4b2b-b0b7-eea446f1ea9e",
+ "email_account_id": "a59df71b-7996-4183-b660-984d487fc76a",
+ "subject": "White-label partnership for Nusa Pixel Studio (demo)",
+ "body": "Hello Nusa Pixel Studio (demo) team,\n\nMy name is Rina Putri, writing on behalf of Lestari Informatika Indonesia. On your website I read: \"Nusa Pixel Studio Our services We design brands and websites. We are looking for a white-label development partner for 2027 projects. Write to us\"\n\nWe offer White-label partnership: Development capacity for agencies. I do not know your internal plans, so this may not be relevant for you right now.\n\nIf it is, I have one question to start with: Which contract model do you prefer? A short reply is enough, and I can send more detail or suggest a time for a call.\n\nKind regards,\nRina Putri\nLestari Informatika Indonesia",
+ "language": "en",
+ "facts": [
+  {
+   "code": "NEED_PARTNER",
+   "text": "Nusa Pixel Studio Our services We design brands and websites. We are looking for a white-label development partner for 2027 projects. Write to us",
+   "level": "CONFIRMED",
+   "source_id": "aeb35748-a073-4e07-91b1-5463ca5f5d8b"
+  }
+ ],
+ "origin": "template",
+ "status": "pending",
+ "follow_up_of": null,
+ "version": 1,
+ "id": "58ff287a-d17e-4812-a49c-04f41fb4db8d",
+ "created_at": "2026-12-23T05:54:36.687198+00:00",
+ "company": {
+  "id": "a27c9ede-39e7-4407-85e6-ee216d17f820",
+  "name": "Nusa Pixel Studio (demo)",
+  "country": "ZZ",
+  "demo": true
+ },
+ "recipient": "partners@nusa-pixel.example",
+ "sender": "Rina Putri <sandbox@6adaeb8e8276.example>",
+ "delivery": "sandbox",
+ "policy": {
+  "outcome": "ALLOW",
+  "reason": "",
+  "detail": "",
+  "not_before": null,
+  "checks": [
+   {
+    "name": "global_stop",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "workspace_stop",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "workspace_active",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "mode",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "sender_identity",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "sender_verified",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "sender_health",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "campaign",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "country_known",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "country_policy",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "policy_current",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "policy_scope",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "recipient_type",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "permission",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "official_channel",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "regulated_review",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "source_current",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "suppression",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "no_reply_yet",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "not_duplicate",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "daily_quota",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "provenance",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "local_time",
+    "ok": true,
+    "detail": ""
+   }
+  ],
+  "version": "demo-1"
+ },
+ "footer": "PT Contoh Lestari, Jalan Contoh 1, Jakarta\nYou can stop these emails here: https://…",
+ "sources": [
+  {
+   "company_id": "a27c9ede-39e7-4407-85e6-ee216d17f820",
+   "url": "https://nusa-pixel.example/",
+   "kind": "website",
+   "excerpt": "Nusa Pixel Studio Our services We design brands and websites. We are looking for a white-label development partner for 2027 projects. Write to us",
+   "evidence_hash": "882df5835ca3cff2e95153bc7d5e71195a6cd4c9ff1738a473c4c29060b22ef6",
+   "confidence": 0.9,
+   "terms": "Built-in demo data",
+   "fetched_at": "2026-12-23T05:54:35.730064+00:00",
+   "expires_at": "2027-03-23T05:54:35.730067+00:00",
+   "id": "aeb35748-a073-4e07-91b1-5463ca5f5d8b",
+   "created_at": "2026-12-23T05:54:35.706506+00:00"
+  }
+ ],
+ "warnings": [],
+ "words": 113,
+ "message": null,
+ "approval": null
+}

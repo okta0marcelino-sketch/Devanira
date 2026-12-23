@@ -1,0 +1,358 @@
+{
+ "name": "Rimba Boutique Hotel (demo)",
+ "domain": "rimba-hotel.example",
+ "country": "ZZ",
+ "industry": "hotel",
+ "size": "medium",
+ "summary": "Twenty rooms by the forest.",
+ "website_status": "READ",
+ "stage": "REPLIED",
+ "demo": true,
+ "recommended_product_id": "938fa5ee-72b5-4321-8da1-0fcc254de1a9",
+ "saved": false,
+ "dismissed_at": null,
+ "stage_at": "2026-12-23T05:54:37.315605+00:00",
+ "id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+ "created_at": "2026-12-23T05:54:35.509428+00:00",
+ "score": {
+  "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+  "total": 79,
+  "band": "Warm",
+  "parts": [
+   {
+    "why": "Strongest need: website",
+    "part": "need",
+    "points": 22,
+    "weight": 30
+   },
+   {
+    "why": "Active product matches: booking, website",
+    "part": "product_fit",
+    "points": 20,
+    "weight": 20
+   },
+   {
+    "why": "1 source(s), 3 finding(s) seen on them",
+    "part": "evidence",
+    "points": 10,
+    "weight": 20
+   },
+   {
+    "why": "Public role address on the company's own site",
+    "part": "channel",
+    "points": 15,
+    "weight": 15
+   },
+   {
+    "why": "Company size: medium",
+    "part": "commercial",
+    "points": 7,
+    "weight": 10
+   },
+   {
+    "why": "Website answered",
+    "part": "activity",
+    "points": 5,
+    "weight": 5
+   }
+  ],
+  "version": 1,
+  "id": "130d2a78-8e76-41af-939b-7b958a5a227c",
+  "created_at": "2026-12-23T05:54:36.380487+00:00"
+ },
+ "product": {
+  "sku": "APP",
+  "name": "Mobile and web applications",
+  "description": "Customer application, PWA or internal portal.",
+  "deliverables": [],
+  "exclusions": [],
+  "industries": [],
+  "solves": [
+   "booking",
+   "ordering",
+   "website"
+  ],
+  "discovery_question": "Which process needs to become simpler?",
+  "min_price": null,
+  "currency": null,
+  "price_approved": false,
+  "capacity": "",
+  "sla": "",
+  "portfolio_url": null,
+  "disclaimer": "",
+  "active": true,
+  "id": "938fa5ee-72b5-4321-8da1-0fcc254de1a9",
+  "created_at": "2026-12-23T05:54:34.936697+00:00"
+ },
+ "regulated": false,
+ "public_body": false,
+ "sources": [
+  {
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "url": "https://rimba-hotel.example/",
+   "kind": "contact",
+   "excerpt": "mailto:info@rimba-hotel.example",
+   "evidence_hash": "1c924c9d41afd898885a11c86cfed4109668bfc633d4d095ae197e9b9fb95d76",
+   "confidence": 0.9,
+   "terms": "Published by the company",
+   "fetched_at": "2026-12-23T05:54:36.255720+00:00",
+   "expires_at": "2027-03-23T05:54:36.255723+00:00",
+   "id": "e6e46b96-6f09-4c4e-9886-d7c720f0209d",
+   "created_at": "2026-12-23T05:54:36.255387+00:00"
+  },
+  {
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "url": "https://rimba-hotel.example/",
+   "kind": "website",
+   "excerpt": "Rimba Boutique Hotel",
+   "evidence_hash": "fa6bf848902374c78c1eb0c1b021c10a2c8ebdabfcd08d377d3c67a2e96397a0",
+   "confidence": 0.95,
+   "terms": "Built-in demo data",
+   "fetched_at": "2026-12-23T05:54:35.793010+00:00",
+   "expires_at": "2027-03-23T05:54:35.793014+00:00",
+   "id": "1de275ba-0095-4e01-9021-3d8239a6125a",
+   "created_at": "2026-12-23T05:54:35.789385+00:00"
+  },
+  {
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "url": "https://rimba-hotel.example/",
+   "kind": "website",
+   "excerpt": "No <meta name=\"viewport\">",
+   "evidence_hash": "dee16eb1db78db2fcfae141210db20607c0314e122f7c1a3aa18fd2d60f60a09",
+   "confidence": 0.85,
+   "terms": "Built-in demo data",
+   "fetched_at": "2026-12-23T05:54:35.796122+00:00",
+   "expires_at": "2027-03-23T05:54:35.796128+00:00",
+   "id": "ca19aa93-c2eb-4ade-9279-f15b25991c1e",
+   "created_at": "2026-12-23T05:54:35.789385+00:00"
+  },
+  {
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "url": "https://rimba-hotel.example/",
+   "kind": "website",
+   "excerpt": "lang=\"en\"",
+   "evidence_hash": "38065fe42b8eb5cf67a0aa7cc9566bab403f3a40f92745b9db5d71509f488e6d",
+   "confidence": 0.6,
+   "terms": "Built-in demo data",
+   "fetched_at": "2026-12-23T05:54:35.801570+00:00",
+   "expires_at": "2027-03-23T05:54:35.801577+00:00",
+   "id": "98dce9b6-06d9-41a7-a268-451aeed5cc39",
+   "created_at": "2026-12-23T05:54:35.789385+00:00"
+  },
+  {
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "url": "https://rimba-hotel.example/",
+   "kind": "discovery",
+   "excerpt": "Invented demo company.",
+   "evidence_hash": "8f9bbf7e67955b9580f710d73039c93068cbfb864411caaa6787102fba3a1eda",
+   "confidence": 0.6,
+   "terms": "Built-in demo data",
+   "fetched_at": "2026-12-23T05:54:35.532156+00:00",
+   "expires_at": "2027-03-23T05:54:35.532158+00:00",
+   "id": "50ea1f6b-e136-4632-a5a9-5b7661fa3c18",
+   "created_at": "2026-12-23T05:54:35.509428+00:00"
+  }
+ ],
+ "signals": [
+  {
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "source_id": "1de275ba-0095-4e01-9021-3d8239a6125a",
+   "code": "SITE_READ",
+   "level": "OBSERVED",
+   "detail": "Rimba Boutique Hotel",
+   "confidence": 0.95,
+   "id": "c6309151-97cd-4db6-a3b3-90c2acd84a28",
+   "created_at": "2026-12-23T05:54:35.789385+00:00"
+  },
+  {
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "source_id": "ca19aa93-c2eb-4ade-9279-f15b25991c1e",
+   "code": "NO_MOBILE_VIEWPORT",
+   "level": "OBSERVED",
+   "detail": "The page we read has no mobile viewport setting.",
+   "confidence": 0.85,
+   "id": "2784232b-7b40-41c1-9491-abdcbd6925b3",
+   "created_at": "2026-12-23T05:54:35.789385+00:00"
+  },
+  {
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "source_id": "98dce9b6-06d9-41a7-a268-451aeed5cc39",
+   "code": "ONE_LANGUAGE_SEEN",
+   "level": "OBSERVED",
+   "detail": "en",
+   "confidence": 0.6,
+   "id": "e8a1b795-f730-41cb-ab0e-d87e10d72cb5",
+   "created_at": "2026-12-23T05:54:35.789385+00:00"
+  },
+  {
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "source_id": null,
+   "code": "MAY_NEED_WEBSITE",
+   "level": "INFERRED",
+   "detail": "Possible need, inferred from NO_MOBILE_VIEWPORT.",
+   "confidence": 0.45,
+   "id": "78f46133-2c71-4d2d-8996-83d4f11979e0",
+   "created_at": "2026-12-23T05:54:36.150008+00:00"
+  },
+  {
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "source_id": null,
+   "code": "ORDERING_NOT_FOUND",
+   "level": "UNKNOWN",
+   "detail": "No ordering was found on the page we read. It may exist elsewhere.",
+   "confidence": 0.3,
+   "id": "661e52e5-6e83-4424-9d89-8f82845eed6f",
+   "created_at": "2026-12-23T05:54:35.789385+00:00"
+  },
+  {
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "source_id": null,
+   "code": "BOOKING_NOT_FOUND",
+   "level": "UNKNOWN",
+   "detail": "No booking was found on the page we read. It may exist elsewhere.",
+   "confidence": 0.3,
+   "id": "7ade3e67-46e0-4440-a097-ad3ba7cfdbcf",
+   "created_at": "2026-12-23T05:54:35.789385+00:00"
+  },
+  {
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "source_id": null,
+   "code": "CATALOG_NOT_FOUND",
+   "level": "UNKNOWN",
+   "detail": "No catalog was found on the page we read. It may exist elsewhere.",
+   "confidence": 0.3,
+   "id": "fdc8686d-7a2e-47bb-a8de-cf1b4169c391",
+   "created_at": "2026-12-23T05:54:35.789385+00:00"
+  },
+  {
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "source_id": null,
+   "code": "MAY_NEED_MULTILINGUAL",
+   "level": "INFERRED",
+   "detail": "Possible need, inferred from ONE_LANGUAGE_SEEN.",
+   "confidence": 0.21,
+   "id": "332bb16c-e0be-4577-a513-2e5af932fcde",
+   "created_at": "2026-12-23T05:54:36.150008+00:00"
+  },
+  {
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "source_id": null,
+   "code": "MAY_NEED_BOOKING",
+   "level": "INFERRED",
+   "detail": "Possible need, inferred from BOOKING_NOT_FOUND.",
+   "confidence": 0.21,
+   "id": "6216b91b-1488-4aef-894e-4d5a9fb5c1f7",
+   "created_at": "2026-12-23T05:54:36.150008+00:00"
+  }
+ ],
+ "contacts": [
+  {
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "source_id": "e6e46b96-6f09-4c4e-9886-d7c720f0209d",
+   "channel": "email",
+   "value": "info@rimba-hotel.example",
+   "recipient_type": "business_role",
+   "id": "a2e51884-7c26-489f-80ad-c2320e3dcc3e",
+   "created_at": "2026-12-23T05:54:36.255387+00:00"
+  }
+ ],
+ "audits": [
+  {
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "status": "READ",
+   "findings": {
+    "pages": [
+     "https://rimba-hotel.example/"
+    ],
+    "reason": ""
+   },
+   "id": "03f1b60a-1ef4-4650-818e-904c266b7f3c",
+   "created_at": "2026-12-23T05:54:35.789385+00:00"
+  }
+ ],
+ "drafts": [
+  {
+   "campaign_id": "52b7e6a3-1d4a-4b91-aa6d-0fa474a9f4bd",
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "contact_id": "a2e51884-7c26-489f-80ad-c2320e3dcc3e",
+   "product_id": "938fa5ee-72b5-4321-8da1-0fcc254de1a9",
+   "email_account_id": "a59df71b-7996-4183-b660-984d487fc76a",
+   "subject": "Mobile and web applications for Rimba Boutique Hotel (demo)",
+   "body": "Hello Rimba Boutique Hotel (demo) team,\n\nMy name is Rina Putri, writing on behalf of Lestari Informatika Indonesia. I looked at your website, and the page I saw has no setting for small screens, so it may be hard to read on a phone.\n\nWe offer Mobile and web applications: Customer application, PWA or internal portal. I do not know your internal plans, so this may not be relevant for you right now.\n\nIf it is, I have one question to start with: Which process needs to become simpler? A short reply is enough, and I can send more detail or suggest a time for a call.\n\nKind regards,\nRina Putri\nLestari Informatika Indonesia",
+   "language": "en",
+   "facts": [
+    {
+     "code": "NO_MOBILE_VIEWPORT",
+     "text": "The page we read has no mobile viewport setting.",
+     "level": "OBSERVED",
+     "source_id": "ca19aa93-c2eb-4ade-9279-f15b25991c1e"
+    }
+   ],
+   "origin": "template",
+   "status": "sent",
+   "follow_up_of": null,
+   "version": 1,
+   "id": "c11b8a28-0598-46ea-9b8f-4c77080b8714",
+   "created_at": "2026-12-23T05:54:36.715453+00:00"
+  }
+ ],
+ "notes": [],
+ "meetings": [],
+ "messages": [
+  {
+   "direction": "out",
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "draft_id": "c11b8a28-0598-46ea-9b8f-4c77080b8714",
+   "email_account_id": "a59df71b-7996-4183-b660-984d487fc76a",
+   "delivery": "sandbox",
+   "state": "SENT",
+   "not_before": null,
+   "provider_id": "sandbox-1c3fd9aeb3054750b77e34c1cca11bc0",
+   "address": "info@rimba-hotel.example",
+   "subject": "Mobile and web applications for Rimba Boutique Hotel (demo)",
+   "body": "Hello Rimba Boutique Hotel (demo) team,\n\nMy name is Rina Putri, writing on behalf of Lestari Informatika Indonesia. I looked at your website, and the page I saw has no setting for small screens, so it may be hard to read on a phone.\n\nWe offer Mobile and web applications: Customer application, PWA or internal portal. I do not know your internal plans, so this may not be relevant for you right now.\n\nIf it is, I have one question to start with: Which process needs to become simpler? A short reply is enough, and I can send more detail or suggest a time for a call.\n\nKind regards,\nRina Putri\nLestari Informatika Indonesia",
+   "category": null,
+   "suggestion": null,
+   "handled_at": null,
+   "sent_at": "2026-12-23T05:54:37.273310+00:00",
+   "error": null,
+   "id": "84338063-6adc-4d11-8132-cb0096fb07eb",
+   "created_at": "2026-12-23T05:54:37.204093+00:00"
+  },
+  {
+   "direction": "in",
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "draft_id": "c11b8a28-0598-46ea-9b8f-4c77080b8714",
+   "email_account_id": "a59df71b-7996-4183-b660-984d487fc76a",
+   "delivery": "sandbox",
+   "state": "RECEIVED",
+   "not_before": null,
+   "provider_id": null,
+   "address": "info@rimba-hotel.example",
+   "subject": "Re",
+   "body": "What does it cost? Please send your price list.",
+   "category": "pricing",
+   "suggestion": "Thank you for your reply. The price depends on the scope, so I would like to understand it first: what would you like to improve first? After that I can send you an approved proposal.",
+   "handled_at": null,
+   "sent_at": null,
+   "error": null,
+   "id": "74124793-7a60-454c-becc-2cb69604ed39",
+   "created_at": "2026-12-23T05:54:37.300791+00:00"
+  }
+ ],
+ "proposals": [],
+ "opportunity": {
+  "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+  "title": "Rimba Boutique Hotel (demo)",
+  "stage": "REPLIED",
+  "amount": null,
+  "currency": null,
+  "owner_id": null,
+  "campaign_id": "52b7e6a3-1d4a-4b91-aa6d-0fa474a9f4bd",
+  "closed_at": null,
+  "version": 1,
+  "id": "2d3dd065-4635-4d07-9ffd-06483efb6b60",
+  "created_at": "2026-12-23T05:54:37.300791+00:00"
+ },
+ "researching": false
+}

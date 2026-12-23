@@ -1,0 +1,11 @@
+{
+ "signup_open": true,
+ "google": null,
+ "apple": null,
+ "billing": {
+  "stripe": false,
+  "app_store": false,
+  "play": false
+ },
+ "live_email": false
+}

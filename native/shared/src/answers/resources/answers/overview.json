@@ -1,0 +1,68 @@
+{
+ "companies": 6,
+ "strong_leads": 4,
+ "new_today": 6,
+ "to_review": 3,
+ "replies": 1,
+ "unclear_deliveries": 0,
+ "top": [
+  {
+   "id": "7657a64f-c283-40c6-9a08-1b85a522d354",
+   "name": "Kota Contoh Public Works (demo)",
+   "stage": "POLICY_BLOCKED",
+   "industry": "government",
+   "country": "ZZ",
+   "demo": true,
+   "total": 96,
+   "band": "Hot"
+  },
+  {
+   "id": "a27c9ede-39e7-4407-85e6-ee216d17f820",
+   "name": "Nusa Pixel Studio (demo)",
+   "stage": "DRAFTED",
+   "industry": "agency",
+   "country": "ZZ",
+   "demo": true,
+   "total": 92,
+   "band": "Hot"
+  },
+  {
+   "id": "1ab42633-b279-4042-b053-c86c9e81f4ba",
+   "name": "Kopi Lintang Roastery (demo)",
+   "stage": "DRAFTED",
+   "industry": "roastery",
+   "country": "ZZ",
+   "demo": true,
+   "total": 76,
+   "band": "Warm"
+  },
+  {
+   "id": "2697ad7c-63e1-4251-82b8-7c23c05d26c0",
+   "name": "Sehat Bersama Clinic (demo)",
+   "stage": "POLICY_BLOCKED",
+   "industry": "clinic",
+   "country": "ZZ",
+   "demo": true,
+   "total": 65,
+   "band": "Potential"
+  },
+  {
+   "id": "0a6b839f-fcd0-458b-998a-d9166da7054f",
+   "name": "Tanpa Kontak Logistics (demo)",
+   "stage": "NEEDS_REVIEW",
+   "industry": "freight",
+   "country": "ZZ",
+   "demo": true,
+   "total": 64,
+   "band": "Potential"
+  }
+ ],
+ "next_meeting": {
+  "id": "7cf0bb5e-528b-4222-94fa-503bd5defc00",
+  "title": "Call with Rimba",
+  "starts_at": "2099-01-15T03:00:00+00:00",
+  "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36"
+ },
+ "last_run_at": "2026-12-23T05:54:35.342019+00:00",
+ "as_of": "2026-12-23T05:54:37.445783+00:00"
+}

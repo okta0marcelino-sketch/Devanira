@@ -38,6 +38,8 @@ fun SignIn(done: () -> Unit) {
     var other by rememberSaveable { mutableStateOf(false) }
     var sent by rememberSaveable { mutableStateOf<String?>(null) }
     var wrong by rememberSaveable { mutableStateOf(false) }
+    // Without an answer the button stays; the server decides again anyway.
+    val signup by produceState(true, sent, other) { value = try { graph.client.config().signupOpen } catch (_: ApiError) { true } }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 420.dp), Arrangement.spacedBy(12.dp)) {
             Text("Prospectra", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
@@ -60,7 +62,7 @@ fun SignIn(done: () -> Unit) {
             }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !act.busy && email.isNotBlank()) { Text(t(when (mode) { "new" -> "Create an account"; "forgot" -> "Send a link"; else -> "Sign in" })) }
             if (mode == "in") {
                 TextButton({ mode = "forgot" }) { Text(t("Forgot your password?")) }
-                TextButton({ mode = "new" }) { Text(t("Create an account")) }
+                if (signup) TextButton({ mode = "new" }) { Text(t("Create an account")) } else Soft(t("New accounts are by invitation only."), Modifier.padding(12.dp, 8.dp))
             } else TextButton({ mode = "in" }) { Text(t("I already have an account")) }
             if (!other) TextButton({ other = true }) { Text(t("Server address") + ": " + server) }
             TextButton({ links.openUri(graph.client.origin + "/privacy") }) { Text(t("Privacy")) }

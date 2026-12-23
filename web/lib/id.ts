@@ -1,5 +1,18 @@
 // Indonesian, by its English sentence. tests/words.test.mjs checks that nothing is missing.
 export const id: Record<string, string> = {
+  "Privacy": "Privasi",
+  "Your account": "Akun Anda",
+  "Your workspace": "Ruang kerja Anda",
+  "Companies you research": "Perusahaan yang Anda teliti",
+  "Other services": "Layanan lain",
+  "Your choices": "Pilihan Anda",
+  "We keep your name, email address, language and the devices you signed in on. Your password is stored as a hash that nobody can read back.": "Kami menyimpan nama, alamat email, bahasa, dan perangkat tempat Anda masuk. Sandi disimpan sebagai hash yang tidak bisa dibaca kembali oleh siapa pun.",
+  "Companies, drafts, messages and notes belong to your workspace. The database itself keeps workspaces apart, and other customers cannot see yours.": "Perusahaan, draf, pesan, dan catatan adalah milik ruang kerja Anda. Database sendiri yang memisahkan antar ruang kerja, dan pelanggan lain tidak bisa melihat milik Anda.",
+  "Agents read public pages of a company's own website and keep general business addresses such as info@ or sales@. They do not collect personal addresses, and every fact keeps its source and date.": "Agen membaca halaman publik di situs perusahaan itu sendiri dan menyimpan alamat bisnis umum seperti info@ atau sales@. Agen tidak mengumpulkan alamat pribadi, dan setiap fakta menyimpan sumber dan tanggalnya.",
+  "Every email has a link to stop. An address that asks to stop is blocked for good.": "Setiap email memuat tautan untuk berhenti. Alamat yang meminta berhenti diblokir selamanya.",
+  "When the server owner has connected them, text for a draft goes to the AI gateway, search words go to the search provider, and payments go to the payment provider. Prospectra has no advertising and no tracking.": "Bila pemilik server sudah menghubungkannya, teks untuk draf dikirim ke gerbang AI, kata pencarian ke penyedia pencarian, dan pembayaran ke penyedia pembayaran. Prospectra tidak memuat iklan maupun pelacak.",
+  "You can export a workspace as one file and delete it in Settings. It is erased seven days later. You can delete your account in the web and phone applications.": "Anda bisa mengekspor ruang kerja menjadi satu berkas dan menghapusnya di Pengaturan. Ruang kerja terhapus tujuh hari kemudian. Akun bisa Anda hapus di aplikasi web dan ponsel.",
+  "This browser keeps only your session, language and colours.": "Browser ini hanya menyimpan sesi, bahasa, dan warna pilihan Anda.",
   "A campaign holds the sender, the language and the drafts of one effort.": "Kampanye menyimpan pengirim, bahasa, dan draf untuk satu upaya.",
   "A company joins when it answers, or when you add it from its page.": "Perusahaan masuk ke sini saat membalas, atau saat Anda menambahkannya dari halamannya.",
   "A customer renewal is due in 30 days": "Ada perpanjangan pelanggan 30 hari lagi",

@@ -11,6 +11,9 @@ class Words(val locale: String) {
         return found
     }
 
+    /** For Swift, which has no call syntax for objects. */
+    fun say(text: String) = invoke(text)
+
     fun count(n: Int, one: String, many: String) = invoke(if (n == 1) one else many, "n" to n)
 }
 
@@ -48,7 +51,6 @@ internal val appWords = mapOf(
     "Open Prospectra in a browser once to describe your business. After that everything is here." to "Buka Prospectra di browser sekali untuk menjelaskan bisnis Anda. Setelah itu semuanya ada di sini.",
     "Open Prospectra on your phone, then choose Watch under You." to "Buka Prospectra di ponsel, lalu pilih Jam di bagian Anda.",
     "Opened on your phone." to "Dibuka di ponsel Anda.",
-    "Privacy" to "Privasi",
     "Reply" to "Balasan",
     "Server address" to "Alamat server",
     "Set up your business first" to "Siapkan bisnis Anda dulu",

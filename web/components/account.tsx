@@ -32,6 +32,7 @@ export function Login() {
       <p className="flex flex-wrap gap-x-6 text-sm">
         <Link href="/forgot" className="inline-flex min-h-11 items-center underline">{t("Forgot your password?")}</Link>
         {config?.signup_open && <Link href="/register" className="inline-flex min-h-11 items-center underline">{t("Create an account")}</Link>}
+        <Link href="/privacy" className="inline-flex min-h-11 items-center underline">{t("Privacy")}</Link>
       </p>
       {config && !config.signup_open && <p className="text-sm text-slate">{t("New accounts are by invitation only.")}</p>}
     </form>
@@ -138,5 +139,38 @@ export function Unsubscribe({ token }: { token: string }) {
       <Problem error={error ?? failed} retry={failed ? reload : undefined} />
       {data?.valid === false ? <p>{t("This link is not valid.")}</p> : <Button kind="primary" busy={busy || !data} onClick={() => run(async () => { await api("/unsubscribe", { body: { token } }); setDone(true); })}>{t("Stop emailing me")}</Button>}
     </div>
+  );
+}
+
+/** What the software does with data. The operator's own legal notice belongs beside it. */
+export function Privacy() {
+  const { t } = useApp();
+  return (
+    <article className="grid gap-8">
+      <h1 className="title">{t("Privacy")}</h1>
+      <section className="grid gap-2">
+        <h2 className="font-serif text-xl">{t("Your account")}</h2>
+        <p className="text-slate">{t("We keep your name, email address, language and the devices you signed in on. Your password is stored as a hash that nobody can read back.")}</p>
+      </section>
+      <section className="grid gap-2">
+        <h2 className="font-serif text-xl">{t("Your workspace")}</h2>
+        <p className="text-slate">{t("Companies, drafts, messages and notes belong to your workspace. The database itself keeps workspaces apart, and other customers cannot see yours.")}</p>
+      </section>
+      <section className="grid gap-2">
+        <h2 className="font-serif text-xl">{t("Companies you research")}</h2>
+        <p className="text-slate">{t("Agents read public pages of a company's own website and keep general business addresses such as info@ or sales@. They do not collect personal addresses, and every fact keeps its source and date.")}</p>
+        <p className="text-slate">{t("Every email has a link to stop. An address that asks to stop is blocked for good.")}</p>
+      </section>
+      <section className="grid gap-2">
+        <h2 className="font-serif text-xl">{t("Other services")}</h2>
+        <p className="text-slate">{t("When the server owner has connected them, text for a draft goes to the AI gateway, search words go to the search provider, and payments go to the payment provider. Prospectra has no advertising and no tracking.")}</p>
+      </section>
+      <section className="grid gap-2">
+        <h2 className="font-serif text-xl">{t("Your choices")}</h2>
+        <p className="text-slate">{t("You can export a workspace as one file and delete it in Settings. It is erased seven days later. You can delete your account in the web and phone applications.")}</p>
+        <p className="text-slate">{t("This browser keeps only your session, language and colours.")}</p>
+      </section>
+      <Link href="/login" className="inline-flex min-h-11 items-center text-sm underline">{t("Sign in")}</Link>
+    </article>
   );
 }

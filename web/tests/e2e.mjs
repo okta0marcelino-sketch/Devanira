@@ -120,6 +120,8 @@ await step("the wizard creates an agent, and it runs through the real queue", as
   await see("Active. It runs every day");
   await button("Run now").click();
   await page.locator("main").getByText("Done", { exact: true }).first().waitFor({ timeout: 60_000 });
+  // The daily schedule may run beside ours: wait for every run, not for the first.
+  await page.waitForFunction(() => !/^(Waiting|Working)$/m.test(document.querySelector("main").innerText), null, { timeout: 60_000 });
 });
 await step("leads show score, evidence and unknowns", async () => {
   await page.goto("/discover");
@@ -247,7 +249,7 @@ const first = async (path, link) => { await page.goto(path); const a = page.loca
 const screens = {
   home: "/", discover: "/discover", company: await first("/customers", "main h2 a"), agents: "/agents", wizard: "/agents/new", agent: await first("/agents", 'main li a[href^="/agents/"]'),
   campaigns: "/campaigns", campaign: new URL(campaign).pathname, review: await first("/campaigns", 'a[href^="/review/"]'), inbox: "/inbox", pipeline: "/pipeline", customers: "/customers", reports: "/reports", billing: "/billing",
-  settings: "/settings#business", products: "/settings#products", email: "/settings#email", team: "/settings#team", control: "/settings#control", data: "/settings#data", you: "/you",
+  settings: "/settings#business", products: "/settings#products", email: "/settings#email", team: "/settings#team", control: "/settings#control", data: "/settings#data", privacy: "/privacy", you: "/you",
 };
 const state = await context.storageState();
 const looks = [["phone", 390, 844, "light", "id"], ["narrow", 320, 640, "dark", "en"], ["tablet", 820, 1180, "light", "en"], ["desktop", 1440, 900, "dark", "id"], ["desktop-light", 1440, 900, "light", "en"]];

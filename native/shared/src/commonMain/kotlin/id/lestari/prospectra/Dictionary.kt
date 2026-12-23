@@ -184,6 +184,19 @@ val modes = mapOf(
 )
 
 internal val indonesian: Map<String, String> = mapOf(
+    "Privacy" to "Privasi",
+    "Your account" to "Akun Anda",
+    "Your workspace" to "Ruang kerja Anda",
+    "Companies you research" to "Perusahaan yang Anda teliti",
+    "Other services" to "Layanan lain",
+    "Your choices" to "Pilihan Anda",
+    "We keep your name, email address, language and the devices you signed in on. Your password is stored as a hash that nobody can read back." to "Kami menyimpan nama, alamat email, bahasa, dan perangkat tempat Anda masuk. Sandi disimpan sebagai hash yang tidak bisa dibaca kembali oleh siapa pun.",
+    "Companies, drafts, messages and notes belong to your workspace. The database itself keeps workspaces apart, and other customers cannot see yours." to "Perusahaan, draf, pesan, dan catatan adalah milik ruang kerja Anda. Database sendiri yang memisahkan antar ruang kerja, dan pelanggan lain tidak bisa melihat milik Anda.",
+    "Agents read public pages of a company's own website and keep general business addresses such as info@ or sales@. They do not collect personal addresses, and every fact keeps its source and date." to "Agen membaca halaman publik di situs perusahaan itu sendiri dan menyimpan alamat bisnis umum seperti info@ atau sales@. Agen tidak mengumpulkan alamat pribadi, dan setiap fakta menyimpan sumber dan tanggalnya.",
+    "Every email has a link to stop. An address that asks to stop is blocked for good." to "Setiap email memuat tautan untuk berhenti. Alamat yang meminta berhenti diblokir selamanya.",
+    "When the server owner has connected them, text for a draft goes to the AI gateway, search words go to the search provider, and payments go to the payment provider. Prospectra has no advertising and no tracking." to "Bila pemilik server sudah menghubungkannya, teks untuk draf dikirim ke gerbang AI, kata pencarian ke penyedia pencarian, dan pembayaran ke penyedia pembayaran. Prospectra tidak memuat iklan maupun pelacak.",
+    "You can export a workspace as one file and delete it in Settings. It is erased seven days later. You can delete your account in the web and phone applications." to "Anda bisa mengekspor ruang kerja menjadi satu berkas dan menghapusnya di Pengaturan. Ruang kerja terhapus tujuh hari kemudian. Akun bisa Anda hapus di aplikasi web dan ponsel.",
+    "This browser keeps only your session, language and colours." to "Browser ini hanya menyimpan sesi, bahasa, dan warna pilihan Anda.",
     "A campaign holds the sender, the language and the drafts of one effort." to "Kampanye menyimpan pengirim, bahasa, dan draf untuk satu upaya.",
     "A company joins when it answers, or when you add it from its page." to "Perusahaan masuk ke sini saat membalas, atau saat Anda menambahkannya dari halamannya.",
     "A customer renewal is due in 30 days" to "Ada perpanjangan pelanggan 30 hari lagi",

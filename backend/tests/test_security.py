@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app import agents, ai, discovery, drafting, jobs, research
 from app.db import system_tx
@@ -367,3 +367,60 @@ def test_watch_can_look_and_pause_only(ready):
     sid = next(s["id"] for s in ready.get("/sessions")["items"] if s["kind"] == "watch")
     ready.delete(f"/sessions/{sid}")
     assert w.get("/v1/watch/summary").status_code == 401
+
+
+LIST = {"models": [
+    {"name": "auto", "capabilities": ["chat"], "input_usd_per_m": 5, "output_usd_per_m": 9, "price_variable": True},
+    {"name": "picture", "capabilities": ["image"], "input_usd_per_m": 1, "output_usd_per_m": 1},
+    {"name": "m1", "label": "Model One", "capabilities": ["chat"], "input_usd_per_m": 0.21, "output_usd_per_m": 0.84},
+]}
+
+
+@pytest.fixture
+def kilatin(monkeypatch):
+    """A stand-in for the gateway: the price list and the model."""
+    import json
+
+    seen = {"status": 200, "keys": []}
+
+    def handler(request):
+        if request.url.path == "/api/models":
+            assert "authorization" not in request.headers
+            return httpx.Response(200, json=LIST)
+        seen["keys"].append(request.headers["authorization"])
+        body = drafting.TRIAL[1].replace("Hello", "Dear")
+        return reply(json.dumps({"subject": "Online booking", "body": body}), seen["status"])(request)
+
+    real = httpx.Client
+    monkeypatch.setattr(ai.httpx, "Client", lambda **k: real(transport=httpx.MockTransport(handler), **k))
+    return seen
+
+
+def test_the_owner_connects_ai_on_the_page(platform_admin, person, kilatin):
+    a = platform_admin
+    a.http.headers["X-Workspace"] = a.post("/workspaces", {"name": "Owner"}, 201)["id"]
+    assert [m["name"] for m in a.get("/admin/ai")["models"]] == ["m1"]
+    assert a.post("/admin/ai/test") == {"ok": False, "reason": "off"}
+    a.call("PUT", "/admin/ai", {"on": True, "model": "m1"}, 422)
+    a.call("PUT", "/admin/ai", {"on": True, "model": "auto", "key": "sk-kilat-secret-9876"}, 422)
+    a.call("PUT", "/admin/ai", {"on": True, "model": "m1", "key": "sk-kilat-secret-9876"})
+    shown = a.get("/admin/ai")
+    assert shown["on"] and shown["ends"] == "9876" and "secret" not in str(shown)
+    assert ai.setup().input_price == 262_500  # 0.21 dollars and a quarter
+    with system_tx() as db:
+        stored = str(db.execute(text("select value from platform_flags where name = 'ai'")).scalar())
+        logged = str(db.execute(text("select data from audit_logs where action = 'ai_on'")).all())
+    assert "sk-kilat" not in stored + logged
+    t = a.post("/admin/ai/test")
+    assert t["ok"] and t["cost"] > 0 and t["body"].startswith("Dear") and kilatin["keys"] == ["Bearer sk-kilat-secret-9876"]
+    kilatin["status"] = 401
+    assert a.post("/admin/ai/test")["reason"] == "http_401"
+    # The key stays when only the switch changes.
+    a.call("PUT", "/admin/ai", {"on": False})
+    assert not ai.ready() and a.get("/admin/ai")["ends"] == "9876"
+    person().get("/admin/ai", 404)
+
+
+def test_the_server_file_wins_over_the_page(platform_admin, ai_on, kilatin):
+    assert platform_admin.get("/admin/ai")["on_server"]
+    platform_admin.call("PUT", "/admin/ai", {"on": False}, 409)

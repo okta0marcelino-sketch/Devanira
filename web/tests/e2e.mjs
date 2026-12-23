@@ -1,4 +1,5 @@
 // The whole product in a real browser: start tests/stack.sh first.
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
@@ -252,11 +253,27 @@ await step("the keyboard reaches the content and dialogs", async () => {
   assert.equal(await page.evaluate(() => document.activeElement.textContent), "Add companies");
 });
 
+await step("the platform owner connects AI and tests it", async () => {
+  execFileSync("psql", ["-qh", process.env.TEST_PGHOST ?? "/home/pg", "-U", process.env.TEST_PGUSER ?? "root", "-d", "prospectra_e2e", "-c", `update users set is_admin = true where email = '${email}'`]);
+  await page.goto("/admin");
+  await field("Kilatin key").fill("sk-kilat-wrong");
+  await button("Save").click();
+  await button("Test the connection").click();
+  await see(/Kilatin refused the key/);
+  await field("Kilatin key").fill("sk-kilat-good");
+  await button("Save").click();
+  await page.getByPlaceholder("•••• good").waitFor();
+  await button("Test the connection").click();
+  await see("AI works.");
+  await see(/^Dear Rimba/);
+  assert.ok(!(await page.content()).includes("sk-kilat-good"));
+});
+
 const first = async (path, link) => { await page.goto(path); const a = page.locator(link).first(); await a.waitFor(); return a.getAttribute("href"); };
 const screens = {
   home: "/", discover: "/discover", company: await first("/customers", "main h2 a"), agents: "/agents", wizard: "/agents/new", agent: await first("/agents", 'main li a[href^="/agents/"]'),
   campaigns: "/campaigns", campaign: new URL(campaign).pathname, review: await first("/campaigns", 'a[href^="/review/"]'), inbox: "/inbox", pipeline: "/pipeline", customers: "/customers", reports: "/reports", billing: "/billing",
-  settings: "/settings#business", products: "/settings#products", email: "/settings#email", team: "/settings#team", control: "/settings#control", data: "/settings#data", privacy: "/privacy", you: "/you",
+  settings: "/settings#business", products: "/settings#products", email: "/settings#email", team: "/settings#team", control: "/settings#control", data: "/settings#data", privacy: "/privacy", platform: "/admin", you: "/you",
 };
 const state = await context.storageState();
 const looks = [["phone", 390, 844, "light", "id"], ["narrow", 320, 640, "dark", "en"], ["tablet", 820, 1180, "light", "en"], ["desktop", 1440, 900, "dark", "id"], ["desktop-light", 1440, 900, "light", "en"]];

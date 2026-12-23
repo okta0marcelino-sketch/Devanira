@@ -145,11 +145,41 @@ def polish(tenant: UUID, subject: str, body: str, client=None) -> tuple[str, str
         a = ai.ask(tenant, "draft", SYSTEM, f"<draft>\n{safe}\n</draft>", client)
     except ai.Unavailable:
         return subject, body, "template"
-    s, b = a.data.get("subject"), a.data.get("body")
+    s, b, why = checked(a.data, body, safe)
+    return (subject, body, "template") if why else (s, b, "ai")
+
+
+def checked(data: dict, body: str, safe: str) -> tuple[str, str, list[str]]:
+    """The model's text, and why it may not be used."""
+    s, b = data.get("subject"), data.get("body")
     if not (isinstance(s, str) and isinstance(b, str)):
-        return subject, body, "template"
+        return "", "", ["shape"]
     s, b = " ".join(s.split()), b.strip()
+    why = problems(s, b, safe)
     signature = body.rsplit("\n\n", 1)[1].splitlines()
-    if problems(s, b, safe) or not all(line in b for line in signature[1:]):
-        return subject, body, "template"
-    return s, b, "ai"
+    if not all(line in b for line in signature[1:]):
+        why.append("signature")
+    return s, b, why
+
+
+TRIAL = (
+    "Online booking for Rimba Boutique Hotel",
+    "Hello Rimba Boutique Hotel team,\n\nMy name is Rani, writing on behalf of Contoh Studio. I looked at your website, "
+    "and the page I saw asks guests to call about rooms and dates, so it may take time to answer each request.\n\n"
+    "We offer an online booking page: guests choose a room and dates, and you confirm. I do not know your internal "
+    "plans, so this may not be relevant for you right now.\n\nIf it is, I have one question to start with: how do guests "
+    "ask for a room today? A short reply is enough, and I can send more detail or suggest a time for a call.\n\n"
+    "Kind regards,\nRani\nContoh Studio",
+)
+
+
+def trial(tenant: UUID, client=None) -> dict:
+    """One real, paid request with an invented draft, so the owner sees what the model does."""
+    subject, body = TRIAL
+    safe = subject + "\n\n" + body
+    try:
+        a = ai.ask(tenant, "trial", SYSTEM, f"<draft>\n{safe}\n</draft>", client)
+    except ai.Unavailable as e:
+        return {"ok": False, "reason": str(e)}
+    s, b, why = checked(a.data, body, safe)
+    return {"ok": not why, "reason": "refused" if why else "", "why": why, "model": a.model, "cost": a.cost, "subject": s, "body": b}

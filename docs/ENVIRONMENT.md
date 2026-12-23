@@ -13,7 +13,7 @@ Berkas `/etc/prospectra/prospectra.env`, hanya bisa dibaca root. Setelah menguba
 | `PROSPECTRA_SIGNUP_OPEN` | `true` bila siapa pun boleh mendaftar |
 | `PROSPECTRA_OUTBOUND_LIVE` | Saklar pertama dari tujuh untuk email sungguhan. Biarkan `false` |
 | `PROSPECTRA_MAIL_*` | Server SMTP untuk email akun: konfirmasi, lupa sandi, undangan |
-| `PROSPECTRA_AI_ENABLED`, `_AI_KEY`, `_AI_MODEL` | Gerbang AI Kilatin. Ketiganya harus terisi |
+| `PROSPECTRA_AI_ENABLED`, `_AI_KEY`, `_AI_MODEL` | Biarkan kosong dan atur AI Kilatin di halaman **Platform**. Bila kuncinya diisi di sini, berkas ini yang berlaku dan harga di bawah wajib diisi |
 | `PROSPECTRA_AI_BACKUP_MODEL` | Dipakai bila model utama tidak menjawab |
 | `PROSPECTRA_AI_INPUT_PRICE`, `_OUTPUT_PRICE` | Harga dalam sepersejuta dolar per sejuta token. US$0,50 ditulis `500000`. Wajib supaya batas biaya bekerja |
 | `PROSPECTRA_AI_GLOBAL_MONTHLY` | Batas AI seluruh platform per bulan; `20000000` berarti US$20 |

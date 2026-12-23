@@ -14,6 +14,52 @@ type Ask = { title: string; plan?: string; confirm?: string; go: (v: Record<stri
 const PLANS = ["free", "starter", "growth", "team", "enterprise"];
 const read = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; };
 
+type Ai = { on: boolean; on_server: boolean; ends: string | null; model: string | null; priced_at?: string; models: { name: string; label: string; input_price: number; output_price: number }[] };
+type Trial = { ok: boolean; reason: string; cost?: number; subject?: string; body?: string };
+const GOOD = ["gpt-4o-mini", "google/gemini-2.5-flash-lite", "deepseek/deepseek-v4-flash"];
+const WHY: Record<string, string> = {
+  off: "AI is off. Turn it on and save first.", budget: "This workspace has used its AI limit for the month.",
+  http_401: "Kilatin refused the key. Copy it again from the Kilatin dashboard.", http_403: "Kilatin refused the key. Copy it again from the Kilatin dashboard.",
+  http_402: "The Kilatin balance is empty.", http_429: "Kilatin is busy. Try again in a minute.",
+  refused: "The model answered, but its text broke a rule, so Prospectra would use the template. Try another model.",
+};
+
+function AiPart() {
+  const { t, locale, say } = useApp();
+  const { data, error, reload } = useApi<Ai>("/admin/ai");
+  const { busy, error: failed, run } = useAction();
+  const [trial, setTrial] = useState<Trial | null>(null);
+  if (!data) return <Section title={t("Kilatin AI")}>{error ? <Problem error={error} retry={reload} /> : <Loading rows={2} />}</Section>;
+  const save = (e: FormEvent<HTMLFormElement>) => {
+    const form = e.currentTarget, v = read(e);
+    void run(async () => { await api("/admin/ai", { method: "PUT", body: { on: v.on === "on", key: (v.key ?? "").trim(), model: v.model ?? "" } }); form.reset(); setTrial(null); await reload(); say(t("Saved.")); });
+  };
+  const option = (m: Ai["models"][number]) => <option key={m.name} value={m.name}>{m.label} · {usd(locale, m.input_price)} / {usd(locale, m.output_price)}</option>;
+  const good = GOOD.flatMap((n) => data.models.filter((m) => m.name === n));
+  return (
+    <Section title={t("Kilatin AI")} hint={t("Makes drafts read more naturally. Facts still come only from the evidence, and without AI drafts come from a template.")}>
+      {data.on_server ? <Note title={t("AI is set in the server's settings file, so it cannot be changed here.")}>{data.model}</Note> : (
+        <form key={`${data.model}${data.on}`} className="grid max-w-xl gap-5" onSubmit={save}>
+          <Problem error={failed} />
+          <Input label={t("Kilatin key")} name="key" type="password" autoComplete="off" maxLength={300} placeholder={data.ends ? `•••• ${data.ends}` : "sk-kilat-"} hint={data.ends ? t("A key is saved. Leave this empty to keep it.") : t("Stored encrypted and never shown again.")} />
+          <Select label={t("Model")} name="model" defaultValue={data.model ?? good[0]?.name} hint={t("Price per million tokens in and out, with a safety margin of a quarter. Save again to refresh it.")}>
+            {!!good.length && <optgroup label={t("Low cost, good for short emails")}>{good.map(option)}</optgroup>}
+            <optgroup label={t("All models")}>{data.models.filter((m) => !GOOD.includes(m.name)).map(option)}</optgroup>
+          </Select>
+          <Tick name="on" defaultChecked={data.on || !data.ends} label={t("Use AI for drafts")} />
+          <div className="flex flex-wrap gap-3"><Button type="submit" kind="primary" busy={busy}>{t("Save")}</Button></div>
+        </form>
+      )}
+      {data.on && <div className="mt-6 grid max-w-xl gap-4 border-t border-line pt-5">
+        <p className="text-sm text-slate">{t("The test sends one invented draft to the model. It costs a fraction of a cent.")}</p>
+        <div><Button busy={busy} onClick={() => run(async () => { setTrial(null); setTrial(await api<Trial>("/admin/ai/test", { body: {} })); })}>{t("Test the connection")}</Button></div>
+        {trial && <div role="status"><Note tone={trial.ok ? "neutral" : "bad"} title={trial.ok ? t("AI works.") : t("The test did not succeed.")}>{trial.ok ? t("It cost about {cost}.", { cost: `US$${((trial.cost ?? 0) / 1e6).toFixed(5)}` }) : t(WHY[trial.reason] ?? "Kilatin gave no usable answer. Try again or choose another model.")}</Note></div>}
+        {trial?.body && <blockquote className="rounded-md border border-line bg-surface p-4"><p className="font-medium">{trial.subject}</p><p className="mt-2 whitespace-pre-line">{trial.body}</p></blockquote>}
+      </div>}
+    </Section>
+  );
+}
+
 export function Admin() {
   const { t, me, locale, say } = useApp();
   const { data, error, reload } = useApi<Data>(me?.is_admin ? "/admin/overview" : null, 30_000);
@@ -33,6 +79,7 @@ export function Admin() {
         <dl className="grid gap-x-12 sm:grid-cols-2">{[...Object.entries(data.queue).map(([k, v]) => [t(RUN[k] ?? k), number(locale, v)]), [t("Failed for good"), number(locale, data.dead_letters)], [t("Oldest waiting step"), data.oldest_waiting ? moment(locale, data.oldest_waiting) : "–"]].map(([k, v]) => <div key={k} className="flex justify-between border-b border-line py-2.5"><dt className="text-slate">{k}</dt><dd className="num">{v}</dd></div>)}</dl>
         <div className="mt-6 max-w-md"><p className="mb-2 flex justify-between"><span>{t("AI cost this month")}</span><span className="num">{usd(locale, data.ai.used)} / {usd(locale, data.ai.limit)}</span></p><Meter value={data.ai.used} max={data.ai.limit} label={t("AI cost this month")} /></div>
       </Section>
+      <AiPart />
       <Section title={t("Real email")}>
         <Note tone={data.live_outbound ? "bad" : "neutral"} title={data.live_outbound ? t("The platform switch is on.") : t("The platform switch is off.")}>{data.server_live ? t("Each workspace still needs its own activation.") : t("The server setting PROSPECTRA_OUTBOUND_LIVE is off, so no real email can leave.")}</Note>
         {(data.server_live || data.live_outbound) && <Button className="mt-3" onClick={() => setAsk({ title: data.live_outbound ? t("Turn off real email") : t("Turn on real email"), confirm: data.live_outbound ? undefined : "SEND REAL EMAIL", go: (v) => api("/admin/live-outbound", { body: { on: !data.live_outbound, reason: v.reason, confirm: v.confirm ?? "" } }) })}>{data.live_outbound ? t("Turn off real email") : t("Turn on real email")}</Button>}

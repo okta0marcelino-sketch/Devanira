@@ -24,6 +24,10 @@ main() {
   domain=$(sed -n 's#^APP_ORIGIN=https://##p' /etc/devanira/web.env 2>/dev/null | tail -1)
   has_db=$(pg -d postgres -c "select 1 from pg_database where datname='devanira'" 2>/dev/null)
   systemctl is-active --quiet devanira-cutover.timer 2>/dev/null && timer=1
+  if command -v nginx > /dev/null && ! nginx -t -q 2> /dev/null; then
+    echo "Pengaturan nginx di server ini sudah bermasalah sebelum apa pun dihapus. Perbaiki dulu (periksa dengan: nginx -t)." >&2
+    [ -z "$go" ] || exit 1
+  fi
   if [ -z "$go" ]; then echo "Daftar yang akan dihapus (belum ada yang dihapus):"; else echo "== $(date -Is)" >> "$log"; fi
 
   # 1. A last copy, checked before anything goes.
@@ -70,7 +74,10 @@ main() {
     fi
   fi
   if [ -n "$domain" ] && [ -d "/etc/letsencrypt/live/$domain" ]; then
-    if grep -rlF "/etc/letsencrypt/live/$domain/" /etc/nginx/sites-enabled/ 2>/dev/null | grep -qv '/devanira$'; then echo "  tetap: sertifikat $domain karena dipakai situs lain"
+    # When removing, Devanira's own site must be gone by now. If nginx refused that, its certificate stays too.
+    local own=none
+    [ -n "$go" ] || own=/etc/nginx/sites-enabled/devanira
+    if grep -RlF "/etc/letsencrypt/live/$domain/" /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null | grep -v "^$own$" | grep -q .; then echo "  tetap: sertifikat $domain karena dipakai situs lain"
     else run certbot delete -n --cert-name "$domain"; fi
   fi
 

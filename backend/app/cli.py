@@ -25,9 +25,9 @@ def seed(_):
 def create_admin(a):
     # A phone keyboard over a remote console is easy to get wrong, so a password
     # can also be made here.
-    from secrets import token_urlsafe
+    from secrets import token_hex
 
-    password = token_urlsafe(12) if a.generate else getpass.getpass("Password (10+ characters): ")
+    password = token_hex(10) if a.generate else getpass.getpass("Password (10+ characters): ")
     if len(password) < 10:
         sys.exit("Use at least 10 characters.")
     with system_tx() as db:

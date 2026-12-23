@@ -3,6 +3,7 @@ candidate keeps the address of the page that shows it."""
 
 import re
 from dataclasses import dataclass
+from datetime import UTC, date, datetime
 
 import httpx
 
@@ -67,6 +68,14 @@ def demo(agent: AgentConfig, industries: list[Industry]) -> list[Candidate]:
     ]
 
 
+def turn(items: list, count: int, day: date | None = None) -> list:
+    """A few items a day, a different few each day, so a long choice is covered in full."""
+    if len(items) <= count:
+        return items
+    start = (day or datetime.now(UTC).date()).toordinal() * count % len(items)
+    return (items + items)[start:start + count]
+
+
 def brave(agent: AgentConfig, industries: list[Industry], client: httpx.Client | None = None) -> list[Candidate]:
     """Brave Search API. Needs the platform's own key and follows its terms."""
     key = settings().search_brave_key
@@ -75,7 +84,8 @@ def brave(agent: AgentConfig, industries: list[Industry], client: httpx.Client |
     http = client or httpx.Client(timeout=15)
     out: list[Candidate] = []
     try:
-        names = [i.names.get(agent.language) or i.names["en"] for i in industries[:4]] or [""]
+        industries = turn(industries, 4)
+        names = [i.names.get(agent.language) or i.names["en"] for i in industries] or [""]
         for country in [c for c in agent.countries if c != "ZZ"][:3]:
             for i, name in enumerate(names):
                 q = " ".join([name, *agent.keywords[:4]]).strip()
@@ -111,7 +121,7 @@ def openstreetmap(agent: AgentConfig, industries: list[Industry], client: httpx.
     url = settings().overpass_url
     if not url:
         raise Problem(409, "source_unavailable", "No OpenStreetMap server is configured.")
-    tags = [(i.code, t.split("=", 1)) for i in industries for t in i.osm][:6]
+    tags = turn([(i.code, t.split("=", 1)) for i in industries for t in i.osm], 6)
     countries = [c for c in agent.countries if c != "ZZ"][:2]
     if not tags or not countries:
         return []

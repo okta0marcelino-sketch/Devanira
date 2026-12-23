@@ -68,13 +68,17 @@ export function AgentWizard({ agent }: { agent?: Agent }) {
   const hits = find.trim() ? items.filter((i) => [i.code, ...Object.values(i.names), ...i.aliases].some((x) => x.toLowerCase().includes(find.trim().toLowerCase()))) : [];
   const groups = items.filter((i) => i.parent && items.find((p) => p.code === i.parent)?.parent === null);
   const missing = [!f.name.trim() && t("Give the agent a name."), !f.countries.length && t("Choose at least one country."), "", !list.data?.sources[f.source] && t("Choose a source that is connected."), ""][step];
+  const under = (g: Industry) => items.filter((i) => i.parent === g.code).map((i) => i.code);
+  // A group stands for everything in it, so its members are not listed again.
+  const group = (g: Industry) => setF((s) => ({ ...s, industries: s.industries.includes(g.code) ? s.industries.filter((x) => x !== g.code) : [...s.industries.filter((x) => !under(g).includes(x)), g.code] }));
+  const within = (i: Industry) => !!i.parent && f.industries.includes(i.parent);
   const save = (test: boolean) => run(async () => {
     const body = { name: f.name, goal: f.goal, countries: f.countries, industries: f.industries, source: f.source, language: f.language, at: f.at, daily_companies: f.daily_companies, campaign_id: f.campaign_id || null, keywords: f.keywords.split(",").map((k) => k.trim()).filter(Boolean) };
     const a = await api<Agent>(agent ? `/agents/${agent.id}` : "/agents", { method: agent ? "PUT" : "POST", body });
     if (test) await api(`/agents/${a.id}/run`, { body: { test: true } });
     router.push(`/agents/${a.id}`);
   });
-  const Row = ({ i }: { i: Industry }) => <Tick label={label(i)} checked={f.industries.includes(i.code)} onChange={() => toggle("industries", i.code)} hint={i.public_body ? t("Research only: public bodies use procurement channels") : i.regulated ? t("Regulated: drafts need a compliance review") : undefined} />;
+  const Row = ({ i }: { i: Industry }) => <Tick label={label(i)} checked={f.industries.includes(i.code) || within(i)} disabled={within(i)} onChange={() => items.some((x) => x.parent === i.code) ? group(i) : toggle("industries", i.code)} hint={i.public_body ? t("Research only: public bodies use procurement channels") : i.regulated ? t("Regulated: drafts need a compliance review") : undefined} />;
   return (
     <div className="max-w-2xl">
       <Head title={agent ? t("Change the agent") : t("Create an agent")} back={{ href: agent ? `/agents/${agent.id}` : "/agents", label: agent ? agent.name : t("Agents") }}>{t("Step {n} of {m}", { n: step + 1, m: STEPS.length })}: {t(STEPS[step]!)}</Head>
@@ -88,7 +92,7 @@ export function AgentWizard({ agent }: { agent?: Agent }) {
         {step === 2 && <>
           <Input label={t("Search industries")} type="search" value={find} onChange={(e) => setFind(e.target.value)} hint={f.industries.length ? t("{n} chosen", { n: f.industries.length }) : t("None chosen means every industry.")} />
           {find.trim() ? <div>{hits.map((i) => <Row key={i.code} i={i} />)}{!hits.length && <p className="text-slate">{t("Nothing found. You can add your own industries in Settings.")}</p>}</div>
-            : groups.map((g) => <details key={g.code} className="border-b border-line" open={items.some((i) => i.parent === g.code && f.industries.includes(i.code))}><summary className="min-h-11 cursor-pointer py-2.5 font-medium">{label(g)}</summary><div className="ps-4 pb-3"><Tick label={t("Everything in this group")} checked={f.industries.includes(g.code)} onChange={() => toggle("industries", g.code)} />{items.filter((i) => i.parent === g.code).map((i) => <Row key={i.code} i={i} />)}</div></details>)}
+            : groups.map((g) => <details key={g.code} className="border-b border-line" open={items.some((i) => i.parent === g.code && f.industries.includes(i.code))}><summary className="min-h-11 cursor-pointer py-2.5 font-medium">{label(g)}</summary><div className="ps-4 pb-3"><Tick label={t("Everything in this group")} checked={f.industries.includes(g.code)} onChange={() => group(g)} />{items.filter((i) => i.parent === g.code).map((i) => <Row key={i.code} i={i} />)}</div></details>)}
         </>}
         {step === 3 && <>
           <Select label={t("Source")} value={f.source} disabled={demo} onChange={(e) => setF({ ...f, source: e.target.value })}>

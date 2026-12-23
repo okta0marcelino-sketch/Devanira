@@ -20,7 +20,7 @@ from ..seed import SECTORS, lestari_catalog
 from .common import Body, Long, Text, one, view
 
 router = APIRouter()
-Codes = Field(default_factory=list, max_length=60)
+Codes = Field(default_factory=list, max_length=2000)
 
 
 class BusinessIn(Body):

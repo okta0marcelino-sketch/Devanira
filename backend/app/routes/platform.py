@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import AwareDatetime, Field, HttpUrl
 from sqlalchemy import func, select, text
 
-from .. import ai, billing, delivery, drafting, inbox, privacy
+from .. import ai, billing, delivery, discovery, drafting, inbox, privacy
 from ..access import Caller, Ctx, admin, client_ip, limited, need
 from ..config import settings
 from ..db import now, system_tx, tenant_tx
@@ -282,6 +282,31 @@ def ai_save(body: AiIn, c: Caller = Depends(admin)):
 @router.post("/admin/ai/test")
 def ai_test(c: Caller = Depends(admin), x: Ctx = need("read")):
     return drafting.trial(x.tenant)
+
+
+class BraveIn(Body):
+    key: str = Field("", max_length=300, pattern=r"^[\x21-\x7e]*$")
+    limit: int = Field(discovery.SEARCHES, ge=0, le=100_000)
+    remove: bool = False
+
+
+@router.get("/admin/brave")
+def brave_setup(c: Caller = Depends(admin)):
+    with system_tx() as db:
+        return discovery.brave_state(db)
+
+
+@router.put("/admin/brave")
+def brave_save(body: BraveIn, c: Caller = Depends(admin)):
+    with system_tx() as db:
+        discovery.brave_save(db, body.key, body.limit, body.remove)
+        audit(db, c.user, "search_saved", limit=body.limit, new_key=bool(body.key), removed=body.remove)
+        return discovery.brave_state(db)
+
+
+@router.post("/admin/brave/test")
+def brave_test(c: Caller = Depends(admin)):
+    return discovery.brave_trial()
 
 
 class SpaceState(Body):

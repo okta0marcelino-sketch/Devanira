@@ -17,7 +17,7 @@ Berkas `/etc/prospectra/prospectra.env`, hanya bisa dibaca root. Setelah menguba
 | `PROSPECTRA_AI_BACKUP_MODEL` | Dipakai bila model utama tidak menjawab |
 | `PROSPECTRA_AI_INPUT_PRICE`, `_OUTPUT_PRICE` | Harga dalam sepersejuta dolar per sejuta token. US$0,50 ditulis `500000`. Wajib supaya batas biaya bekerja |
 | `PROSPECTRA_AI_GLOBAL_MONTHLY` | Batas AI seluruh platform per bulan; `20000000` berarti US$20 |
-| `PROSPECTRA_SEARCH_BRAVE_KEY` | Pencarian perusahaan di web |
+| `PROSPECTRA_SEARCH_BRAVE_KEY` | Pencarian perusahaan di web. Biarkan kosong dan atur di halaman **Platform**, termasuk batas pencarian per bulan |
 | `PROSPECTRA_OVERPASS_URL` | Data usaha OpenStreetMap |
 | `PROSPECTRA_GOOGLE_CLIENT_IDS`, `_APPLE_CLIENT_IDS` | Masuk dengan Google/Apple. API siap, tombolnya belum ada |
 | `PROSPECTRA_WEBHOOK_EMAIL_SECRET` | Laporan pentalan dan keluhan dari penyedia email |

@@ -56,7 +56,8 @@ def clean(monkeypatch):
     with system_tx() as db:
         set_flag(db, "emergency_stop", {"on": False})
         set_flag(db, "live_outbound", {"on": False})
-        set_flag(db, "ai", {})
+        for name in ("ai", "brave", "brave_used"):
+            set_flag(db, name, {})
         db.execute(delete(CountryPolicy).where(CountryPolicy.country != "ZZ"))
         # Work left by another test would run in this one.
         from sqlalchemy import text

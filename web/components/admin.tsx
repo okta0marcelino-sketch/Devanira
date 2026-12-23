@@ -60,6 +60,36 @@ function AiPart() {
   );
 }
 
+type Brave = { on_server: boolean; ends: string | null; limit: number; used: number };
+type Found = { ok: boolean; reason: string; message?: string; found?: string[] };
+
+function SearchPart() {
+  const { t, locale, say } = useApp();
+  const { data, error, reload } = useApi<Brave>("/admin/brave");
+  const { busy, error: failed, run } = useAction();
+  const [trial, setTrial] = useState<Found | null>(null);
+  if (!data) return <Section title={t("Company search (Brave)")}>{error ? <Problem error={error} retry={reload} /> : <Loading rows={2} />}</Section>;
+  const put = (body: object, form?: HTMLFormElement) => run(async () => { await api("/admin/brave", { method: "PUT", body }); form?.reset(); setTrial(null); await reload(); say(t("Saved.")); });
+  const save = (e: FormEvent<HTMLFormElement>) => { const form = e.currentTarget, v = read(e); void put({ key: (v.key ?? "").trim(), limit: Number(v.limit) }, form); };
+  const why: Record<string, string> = { key_refused: "Brave refused the key. Copy it again from the Brave dashboard.", empty: "Brave answered, but found nothing. Try again." };
+  return (
+    <Section title={t("Company search (Brave)")} hint={t("Lets agents find real companies on the web.")}>
+      <form key={`${data.ends}${data.limit}`} className="grid max-w-xl gap-5" onSubmit={save}>
+        <Problem error={failed} />
+        {data.on_server ? <Note title={t("The key is set in the server's settings file, so it cannot be changed here.")} />
+          : <Input label={t("Brave key")} name="key" type="password" autoComplete="off" maxLength={300} placeholder={data.ends ? `•••• ${data.ends}` : undefined} hint={data.ends ? t("A key is saved. Leave this empty to keep it.") : t("Stored encrypted and never shown again.")} />}
+        <Input label={t("Searches per month, at most")} name="limit" type="number" min={0} max={100000} required defaultValue={data.limit} hint={t("{n} used this month. One agent makes up to 12 a day. Compare the limit with the price of your Brave plan.", { n: number(locale, data.used) })} />
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" kind="primary" busy={busy}>{t("Save")}</Button>
+          {data.ends && <Button busy={busy} onClick={() => run(async () => { setTrial(null); setTrial(await api<Found>("/admin/brave/test", { body: {} })); await reload(); })}>{t("Test the search")}</Button>}
+          {data.ends && !data.on_server && <Button kind="plain" onClick={() => put({ limit: data.limit, remove: true })}>{t("Remove the key")}</Button>}
+        </div>
+        {trial && <div role="status"><Note tone={trial.ok ? "neutral" : "bad"} title={trial.ok ? t("Search works.") : t("The test did not succeed.")}>{trial.ok ? trial.found?.join(" · ") : t(why[trial.reason] ?? trial.message ?? "")}</Note></div>}
+      </form>
+    </Section>
+  );
+}
+
 export function Admin() {
   const { t, me, locale, say } = useApp();
   const { data, error, reload } = useApi<Data>(me?.is_admin ? "/admin/overview" : null, 30_000);
@@ -80,6 +110,7 @@ export function Admin() {
         <div className="mt-6 max-w-md"><p className="mb-2 flex justify-between"><span>{t("AI cost this month")}</span><span className="num">{usd(locale, data.ai.used)} / {usd(locale, data.ai.limit)}</span></p><Meter value={data.ai.used} max={data.ai.limit} label={t("AI cost this month")} /></div>
       </Section>
       <AiPart />
+      <SearchPart />
       <Section title={t("Real email")}>
         <Note tone={data.live_outbound ? "bad" : "neutral"} title={data.live_outbound ? t("The platform switch is on.") : t("The platform switch is off.")}>{data.server_live ? t("Each workspace still needs its own activation.") : t("The server setting PROSPECTRA_OUTBOUND_LIVE is off, so no real email can leave.")}</Note>
         {(data.server_live || data.live_outbound) && <Button className="mt-3" onClick={() => setAsk({ title: data.live_outbound ? t("Turn off real email") : t("Turn on real email"), confirm: data.live_outbound ? undefined : "SEND REAL EMAIL", go: (v) => api("/admin/live-outbound", { body: { on: !data.live_outbound, reason: v.reason, confirm: v.confirm ?? "" } }) })}>{data.live_outbound ? t("Turn off real email") : t("Turn on real email")}</Button>}

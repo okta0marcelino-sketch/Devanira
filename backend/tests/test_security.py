@@ -424,3 +424,58 @@ def test_the_owner_connects_ai_on_the_page(platform_admin, person, kilatin):
 def test_the_server_file_wins_over_the_page(platform_admin, ai_on, kilatin):
     assert platform_admin.get("/admin/ai")["on_server"]
     platform_admin.call("PUT", "/admin/ai", {"on": False}, 409)
+
+
+@pytest.fixture
+def search(monkeypatch):
+    """A stand-in for Brave that knows two countries and one key."""
+    asked = []
+
+    def handler(request):
+        q = dict(request.url.params)
+        asked.append((q["q"], q["country"]))
+        if request.headers["x-subscription-token"] != "good-key-1234":
+            return httpx.Response(422, json={"error": {"code": "SUBSCRIPTION_TOKEN_INVALID"}})
+        if q["country"] not in ("ID", "ALL"):
+            return httpx.Response(422, json={"error": {"code": "VALIDATION"}})
+        return httpx.Response(200, json={"web": {"results": [{"title": "Villa Contoh | Home", "url": "https://villa.example.com/"}]}})
+
+    real = httpx.Client
+    monkeypatch.setattr(discovery.httpx, "Client", lambda **k: real(transport=httpx.MockTransport(handler), **k))
+    return asked
+
+
+def test_the_owner_connects_search_on_the_page(platform_admin, person, search):
+    a, p = platform_admin, person()
+    agent = {"name": "Villas", "countries": ["SG"], "source": "brave", "keywords": ["villa"]}
+    assert a.post("/admin/brave/test") == {"ok": False, "reason": "off"}
+    p.post("/agents", agent, 409)
+    a.put("/admin/brave", {"key": "bad-key"})
+    assert a.post("/admin/brave/test")["reason"] == "key_refused" and len(search) == 1
+    shown = a.put("/admin/brave", {"key": "good-key-1234", "limit": 4})
+    assert shown["ends"] == "1234" and "good-key" not in str(shown) + str(a.get("/admin/brave"))
+    assert a.post("/admin/brave/test")["found"] == ["Villa Contoh | Home"]
+    with system_tx() as db:
+        assert "good-key" not in str(db.execute(text("select value from platform_flags")).all())
+        assert "good-key" not in str(db.execute(text("select data from audit_logs where action = 'search_saved'")).all())
+    # A country Brave does not know is named in the words instead.
+    p.post("/agents", agent, 201)
+    run = agents.AgentConfig(countries=["SG"], keywords=["villa"], language="en")
+    assert discovery.brave(run, [])[0].domain == "villa.example.com"
+    assert search[-2:] == [("villa", "SG"), ("villa Singapore", "ALL")]
+    # Four searches are counted now, the refused ones too.
+    assert a.get("/admin/brave")["used"] == 4
+    assert a.post("/admin/brave/test")["reason"] == "search_limit" and len(search) == 4
+    assert a.put("/admin/brave", {"limit": 50})["ends"] == "1234"
+    a.put("/admin/brave", {"remove": True})
+    assert not discovery.available()["brave"]
+    p.get("/admin/brave", 404)
+
+
+def test_concurrent_searches_stop_at_the_limit(platform_admin, search):
+    from concurrent.futures import ThreadPoolExecutor
+
+    platform_admin.put("/admin/brave", {"key": "good-key-1234", "limit": 5})
+    with ThreadPoolExecutor(12) as pool:
+        done = list(pool.map(lambda _: discovery.brave_trial()["ok"], range(20)))
+    assert done.count(True) == 5 and len(search) == 5

@@ -454,7 +454,7 @@ def test_the_owner_connects_search_on_the_page(platform_admin, person, search):
     assert a.post("/admin/brave/test")["reason"] == "key_refused" and len(search) == 1
     shown = a.put("/admin/brave", {"key": "good-key-1234", "limit": 4})
     assert shown["ends"] == "1234" and "good-key" not in str(shown) + str(a.get("/admin/brave"))
-    assert a.post("/admin/brave/test")["found"] == ["Villa Contoh | Home"]
+    assert a.post("/admin/brave/test")["found"] == ["Villa Contoh"]
     with system_tx() as db:
         assert "good-key" not in str(db.execute(text("select value from platform_flags")).all())
         assert "good-key" not in str(db.execute(text("select data from audit_logs where action = 'search_saved'")).all())
@@ -462,7 +462,7 @@ def test_the_owner_connects_search_on_the_page(platform_admin, person, search):
     p.post("/agents", agent, 201)
     run = agents.AgentConfig(countries=["SG"], keywords=["villa"], language="en")
     assert discovery.brave(run, [])[0].domain == "villa.example.com"
-    assert search[-2:] == [("villa", "SG"), ("villa Singapore", "ALL")]
+    assert search[-2:] == [("villa official website", "SG"), ("villa official website Singapore", "ALL")]
     # Four searches are counted now, the refused ones too.
     assert a.get("/admin/brave")["used"] == 4
     assert a.post("/admin/brave/test")["reason"] == "search_limit" and len(search) == 4

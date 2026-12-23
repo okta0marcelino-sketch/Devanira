@@ -2,10 +2,11 @@
 
 from datetime import date
 
+import pytest
 from sqlalchemy import func, select
 
 from app import discovery, jobs
-from app.models import AgentTask, Message, PolicyDecision
+from app.models import AgentConfig, AgentTask, Message, PolicyDecision
 
 
 def test_from_registration_to_won(person):
@@ -131,3 +132,29 @@ def test_none_chosen_means_every_industry_for_a_real_source(person, config, monk
     assert "hotel" in every and "government" not in every and len(every) > 60
     assert search(keywords=["villa"]) == set()
     assert search(industries=["hotel"]) == {"hotel"}
+
+
+@pytest.mark.parametrize(("title", "url", "name"), [
+    # The first three are what the real search answered for "hotel Yogyakarta".
+    ("10 Hotel Terbaik di Yogyakarta - Harga Terbaik 2026 Mulai Rp 92149 & Ulasan Tepercaya", "https://www.example-travel.com/yogyakarta", None),
+    ("10 Best Yogyakarta Hotels, Indonesia (From US$10)", "https://www.example-stay.com/city", None),
+    ("Hotel di Yogyakarta | Diskon hingga 70% | OYO Hotels dekat Malioboro", "https://www.oyorooms.com/id/hotels-in-yogyakarta", None),
+    ("Hotel Contoh Malioboro", "https://www.booking.com/hotel/id/contoh.html", None),
+    ("Hotel Contoh dibuka", "https://koran.example.id/berita/hotel-contoh", None),
+    ("Home | Hotel Contoh Malioboro", "https://hotelcontoh.co.id/", "Hotel Contoh Malioboro"),
+    ("Hotel Contoh - Official Site", "https://hotelcontoh.com/en/", "Hotel Contoh"),
+    ("Rumah Tamu D-Lima Yogyakarta", "https://d-lima.example.id/", "Rumah Tamu D-Lima Yogyakarta"),
+    ("Agodana Digital", "https://agodana.example.id/", "Agodana Digital"),
+])
+def test_lists_and_shops_are_not_companies(title, url, name):
+    ok = discovery.a_company(title, discovery.normal_domain(url), url)
+    assert (discovery.company_name(title) if ok else None) == name
+
+
+def test_a_search_gives_each_company_once_and_front_pages_first(config, monkeypatch):
+    hits = [{"title": "Kamar - Hotel Dua", "url": "https://dua.example.com/kamar"}, {"title": "Hotel Satu", "url": "https://satu.example.com/"},
+            {"title": "Hotel Satu - Kontak", "url": "https://www.satu.example.com/kontak"}]
+    config(search_brave_key="k")
+    monkeypatch.setattr(discovery, "brave_search", lambda *a, **k: hits)
+    found = discovery.brave(AgentConfig(countries=["ID"], keywords=["Yogyakarta"], language="id"), [])
+    assert [c.name for c in found] == ["Hotel Satu", "Hotel Dua"]

@@ -1,0 +1,17 @@
+{
+ "new_today": 6,
+ "strong_leads": 4,
+ "to_review": 3,
+ "replies": 1,
+ "next_meeting": {
+  "id": "7cf0bb5e-528b-4222-94fa-503bd5defc00",
+  "title": "Call with Rimba",
+  "starts_at": "2099-01-15T03:00:00+00:00",
+  "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36"
+ },
+ "last_run_at": "2026-12-23T05:54:35.342019+00:00",
+ "as_of": "2026-12-23T05:54:37.697475+00:00",
+ "workspace": "Lestari Informatika Indonesia",
+ "paused": false,
+ "can_pause": true
+}

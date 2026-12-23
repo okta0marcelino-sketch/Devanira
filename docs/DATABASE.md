@@ -1,20 +1,24 @@
 # Database
 
-PostgreSQL. `lib/db.ts` applies additive changes at start. 1.0.0 can still run against a 1.1.0 database, which was tested by going back and forth.
+PostgreSQL 16, 59 tables, defined in `backend/app/models.py` and changed only through
+Alembic (`backend/migrations`). A test fails when models and migrations disagree.
 
-| Table | Holds | Notes |
-|---|---|---|
-| `tasks` | Request, attachment, state, lease, role, rating, `review`, `erased` | Unique per owner and request ID |
-| `events` | State changes shown live | Removed with the task |
-| `files` | Results as bytes | Removed with the task |
-| `records` | Projects, memory, agents, schedules, settings, devices, feedback | JSON per collection |
-| `profile_versions` | Agent version counters | |
-| `archive` | Imported chats with a full-text index | Unique by content hash |
-| `ledger` | Reserved and actual AI cost in micro-dollars | Kept after erasing, without content |
-| `sessions` | HMAC of each session token, device name, last use, expiry | The token is never stored |
-| `audit` | Actions without content | Append-only; each entry is hashed with the one before it |
-| `runtime` | Gateway settings and health, model rest, two-step secret | Two-step secret is encrypted; the Kilatin key is not |
+| Area | Tables |
+| --- | --- |
+| People | users, sessions, account_tokens, devices, workspaces, memberships, invitations, roles |
+| Business | businesses, products, approved_claims, industry_taxonomy, country_config, country_policies |
+| Research | agent_configs, schedules, agent_runs, agent_tasks, outbox, dead_letter_jobs, companies, company_sources, audits, technology_signals, business_contacts, contact_permissions, lead_scores |
+| Outreach | campaigns, campaign_leads, drafts, approvals, policy_decisions, email_accounts, messages, email_events, suppression_list, followup_tasks |
+| Sales | opportunities, meetings, proposals, customers, revenue_records, notes, tasks, notifications, reports |
+| Money | plans, subscriptions, entitlements, store_transactions, budget_limits, credit_ledger, usage_logs |
+| Platform | platform_flags, audit_logs, webhook_events, idempotent_replies, abuse_cases, deletion_requests |
 
-New in 1.1.0: `sessions`, `tasks.erased`, `tasks.review`, `audit.seq`, `audit.link`, `audit.hash`, and the triggers that chain and protect the log. Entries from before the upgrade stay readable but are outside the chain.
+**Rules the database keeps itself**
 
-The chain reveals edits by someone who does not rebuild it. A database superuser could rewrite it completely, so copy the latest hash off the server if that matters to you.
+- Row level security on every table with a `tenant_id`, forced for all roles.
+- `audit_logs` and `credit_ledger` accept inserts only.
+- One message per approval, one task per key, one webhook event per provider id.
+- A confirmed or observed finding needs a source.
+
+Migrations add and do not remove, so the previous version still works during a rollback.
+Deleting a workspace waits seven days, then erases its rows.

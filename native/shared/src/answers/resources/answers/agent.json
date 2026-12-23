@@ -1,0 +1,48 @@
+{
+ "name": "Demo agent",
+ "goal": "Hotels and shops without online booking",
+ "status": "active",
+ "countries": [
+  "ZZ"
+ ],
+ "industries": [],
+ "keywords": [],
+ "source": "demo",
+ "language": "en",
+ "campaign_id": "52b7e6a3-1d4a-4b91-aa6d-0fa474a9f4bd",
+ "daily_companies": 10,
+ "version": 1,
+ "id": "315b22c1-7112-4495-ae64-8fc4f3a8798e",
+ "created_at": "2026-12-23T05:54:35.273105+00:00",
+ "last_run": {
+  "agent_id": "315b22c1-7112-4495-ae64-8fc4f3a8798e",
+  "run_key": "manual:3bc550a4-a0c7-4e89-b941-8b2c88b1444d",
+  "state": "SUCCEEDED",
+  "test": false,
+  "counts": {
+   "tasks": {
+    "SUCCEEDED": 59
+   }
+  },
+  "finished_at": "2026-12-23T05:54:37.022946+00:00",
+  "id": "8f8bab6e-99d6-42d5-abdc-e5ef62a969fc",
+  "created_at": "2026-12-23T05:54:35.342019+00:00"
+ },
+ "at": "01:00",
+ "runs": [
+  {
+   "agent_id": "315b22c1-7112-4495-ae64-8fc4f3a8798e",
+   "run_key": "manual:3bc550a4-a0c7-4e89-b941-8b2c88b1444d",
+   "state": "SUCCEEDED",
+   "test": false,
+   "counts": {
+    "tasks": {
+     "SUCCEEDED": 59
+    }
+   },
+   "finished_at": "2026-12-23T05:54:37.022946+00:00",
+   "id": "8f8bab6e-99d6-42d5-abdc-e5ef62a969fc",
+   "created_at": "2026-12-23T05:54:35.342019+00:00"
+  }
+ ]
+}

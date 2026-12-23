@@ -1,0 +1,44 @@
+[project]
+name = "prospectra-api"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.168,<0.169",
+  "uvicorn[standard]>=0.30",
+  "sqlalchemy>=2.1,<2.2",
+  "alembic>=1.20,<2",
+  "psycopg[binary,pool]>=3.3,<4",
+  "pydantic>=2.14,<3",
+  "pydantic-settings>=2.6",
+  "email-validator>=2.2",
+  "celery>=5.7,<6",
+  "redis>=5.2",
+  "packaging>=24",
+  "httpx>=0.28",
+  "httpcore>=1.0",
+  "beautifulsoup4>=4.12",
+  "argon2-cffi>=23.1",
+  "cryptography>=43",
+  "pyjwt[crypto]>=2.10",
+  "dnspython>=2.7",
+  "python-multipart>=0.0.18",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "pytest-xdist>=3.6", "ruff>=0.8", "aiosmtpd>=1.4"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "DTZ"]
+ignore = ["S101", "B008", "E501"]
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q -n 4 --disable-warnings"

@@ -1,0 +1,111 @@
+# code | parent | sector | English | Indonesian | other names | solutions | OSM tags | flags | ISIC Rev.4
+# flags: R = regulated, needs extra review; P = public body, use official procurement channels
+primary||primary|Primary sector|Sektor primer||||
+secondary||secondary|Secondary sector|Sektor sekunder||||
+tertiary||tertiary|Tertiary sector|Sektor tersier||||
+quaternary||quaternary|Quaternary sector|Sektor kuarter||||
+quinary||quinary|Quinary sector|Sektor kuinier||||
+extraction|primary|primary|Agriculture, forestry, mining and fisheries|Pertanian, kehutanan, tambang, dan perikanan|primary industry|dashboard,inventory,website||||A,B
+agriculture|extraction|primary|Agriculture|Pertanian|farming,farm,tani|dashboard,inventory,catalog|landuse=farmyard,shop=farm||A01
+plantation|extraction|primary|Plantations|Perkebunan|estate crops,kebun,sawit|dashboard,inventory|landuse=plantation||A012
+fisheries|extraction|primary|Fisheries and aquaculture|Perikanan|fishing,tambak,nelayan|inventory,catalog|landuse=aquaculture,shop=fishing||A03
+forestry|extraction|primary|Forestry|Kehutanan|timber,kayu|dashboard,inventory|||A02
+mining|extraction|primary|Mining|Pertambangan|quarry,tambang|dashboard,inventory|landuse=quarry|R|B
+agribusiness|primary|primary|Agribusiness and animals|Agribisnis dan hewan|agribusiness|catalog,booking,inventory||||A01
+pet_shop|agribusiness|tertiary|Pet shops|Toko hewan|pet store|catalog,booking,inventory|shop=pet||G4773
+veterinary|agribusiness|tertiary|Veterinary clinics|Klinik hewan|vet,dokter hewan|booking,website|amenity=veterinary|R|M75
+hydroponics|agribusiness|primary|Hydroponics|Hidroponik|urban farming|catalog,dashboard|||A011
+ornamental_fish|agribusiness|primary|Ornamental fish|Ikan hias|aquarium|catalog,inventory|shop=aquatics||A0322
+manufacturing|secondary|secondary|Manufacturing|Manufaktur|factory,pabrik|dashboard,inventory,qa|man_made=works||C
+food_processing|manufacturing|secondary|Food and beverage processing|Pengolahan makanan dan minuman|food factory|inventory,qa,dashboard||R|C10,C11
+textile|manufacturing|secondary|Textiles|Tekstil|garment,konveksi|inventory,dashboard|craft=tailor||C13,C14
+automotive|manufacturing|secondary|Automotive|Otomotif|vehicle parts,bengkel|inventory,booking|shop=car,shop=car_repair,shop=car_parts||C29
+electronics|manufacturing|secondary|Electronics|Elektronik|electrical goods|inventory,qa,catalog|shop=electronics||C26
+building|secondary|secondary|Construction, architecture and engineering|Konstruksi, arsitektur, dan engineering|contractor,kontraktor|dashboard,website|office=construction_company|R|F,M71
+construction|building|secondary|Construction|Konstruksi|builder,kontraktor|dashboard,website|office=construction_company,craft=builder|R|F
+architecture|building|tertiary|Architecture|Arsitektur|architect,arsitek|website,dashboard|office=architect||M7110
+engineering|building|tertiary|Engineering services|Jasa engineering|engineer|dashboard,website|office=engineer||M7110
+energy|secondary|secondary|Energy and sustainability|Energi dan keberlanjutan|green business|dashboard,crm|office=energy_supplier||D,E
+solar|energy|secondary|Solar power|Panel surya|solar panel,plts|dashboard,website,crm|||D351
+recycling|energy|secondary|Recycling|Daur ulang|waste,sampah|dashboard,website|amenity=recycling||E38
+esg|energy|quaternary|ESG services|Layanan ESG|sustainability reporting|dashboard,website|||M70
+water|energy|secondary|Water treatment|Pengolahan air|air bersih|dashboard,crm|||E36
+food_service|tertiary|tertiary|Food and drink|Kuliner dan F&B|f&b,culinary,restoran,restaurant|website,ordering,inventory|amenity=restaurant||I56
+cafe|food_service|tertiary|Cafes|Kafe|coffee shop,kedai kopi|website,ordering|amenity=cafe||I5610
+cloud_kitchen|food_service|tertiary|Cloud kitchens|Cloud kitchen|ghost kitchen,dapur bersama|ordering,inventory|||I5610
+catering|food_service|tertiary|Catering|Katering|jasa boga|website,ordering|craft=caterer||I5621
+roastery|food_service|secondary|Coffee roasteries|Roastery|coffee roaster,sangrai kopi|catalog,ordering,inventory|craft=coffee_roaster||C1079
+ingredients|food_service|tertiary|Ingredient distribution|Distribusi bahan baku|food supplier|catalog,inventory,ordering|shop=wholesale||G4630
+retail|tertiary|tertiary|Retail and e-commerce|Ritel dan e-commerce|shops,toko|catalog,ordering,dashboard|shop=yes||G47
+store|retail|tertiary|Physical stores|Toko fisik|shop,boutique|catalog,website,inventory|shop=clothes,shop=furniture,shop=gift||G47
+marketplace|retail|tertiary|Marketplaces|Marketplace|online mall|dashboard,qa|||G4791
+social_commerce|retail|tertiary|Social commerce|Social commerce|live shopping|catalog,ordering|||G4791
+dropshipping|retail|tertiary|Dropshipping|Dropshipping|reseller|catalog,automation|||G4791
+d2c|retail|tertiary|Direct to consumer brands|Merek D2C|dtc|catalog,ordering,dashboard|||G4791
+finance_property|tertiary|tertiary|Finance and property|Keuangan dan properti|financial services|website,crm,dashboard||R|K,L
+fintech|finance_property|tertiary|Fintech|Fintech|payments,pembayaran|qa,dashboard|office=financial|R|K64
+banking|finance_property|tertiary|Banking|Bank|bank|dashboard,qa|amenity=bank|R|K6419
+insurance|finance_property|tertiary|Insurance|Asuransi|insurer|crm,website|office=insurance|R|K65
+real_estate|finance_property|tertiary|Property agents|Agen properti|real estate,realtor|catalog,crm,website|office=estate_agent||L68
+rental_housing|finance_property|tertiary|Boarding houses and apartments|Kos dan apartemen|apartment rental,kost|booking,website|tourism=apartment||L6810
+coworking|finance_property|tertiary|Coworking|Coworking|shared office|booking,crm|amenity=coworking_space||L6820
+health|tertiary|tertiary|Health and fitness|Kesehatan dan kebugaran|healthcare|booking,website||R|Q86
+clinic|health|tertiary|Clinics|Klinik|medical clinic,dokter|booking,website|amenity=clinic|R|Q8620
+pharmacy|health|tertiary|Pharmacies|Apotek|drugstore|catalog,inventory|amenity=pharmacy|R|G4772
+optician|health|tertiary|Opticians|Optik|eyewear,kacamata|catalog,booking|shop=optician|R|G4773
+gym|health|tertiary|Sports and swimming studios|Studio olahraga dan renang|fitness,yoga,pilates,renang|booking,crm|leisure=fitness_centre,leisure=swimming_pool||R9311
+nutrition|health|tertiary|Supplements and nutrition|Suplemen dan nutrisi|vitamin|catalog,ordering|shop=nutrition_supplements|R|G4772
+logistics|tertiary|tertiary|Logistics and mobility|Logistik dan mobilitas|transport|dashboard,booking,inventory|office=logistics||H
+freight|logistics|tertiary|Freight forwarding|Ekspedisi|courier,cargo|dashboard,website|office=logistics||H52
+warehouse|logistics|tertiary|Warehousing|Gudang|storage|inventory,dashboard|building=warehouse||H5210
+fulfillment|logistics|tertiary|Fulfilment|Fulfillment|order fulfilment|inventory,automation|||H5210
+vehicle_rental|logistics|tertiary|Vehicle rental|Rental kendaraan|car rental,sewa mobil|booking,website|amenity=car_rental||N7710
+passenger_transport|logistics|tertiary|Passenger transport|Angkutan penumpang|bus,travel|booking,dashboard|amenity=taxi|R|H49
+education|tertiary|tertiary|Education and training|Pendidikan dan pelatihan|learning|website,booking,dashboard|amenity=school||P85
+school|education|tertiary|Schools|Sekolah|academy|website,dashboard|amenity=school|R|P8510
+university|education|tertiary|Universities|Universitas|college,kampus|dashboard,website|amenity=university|R|P8530
+training|education|tertiary|Training providers|Pelatihan|course,kursus|booking,website|amenity=training,amenity=language_school||P8549
+tourism|tertiary|tertiary|Tourism, hotels and travel|Pariwisata, hotel, dan travel|hospitality|booking,multilingual,website|tourism=hotel||I55,N79
+hotel|tourism|tertiary|Hotels|Hotel|villa,guest house,penginapan|booking,multilingual|tourism=hotel,tourism=guest_house||I5510
+travel_agency|tourism|tertiary|Travel agencies|Biro perjalanan|tour operator|booking,multilingual,crm|shop=travel_agency||N7911
+professional|tertiary|tertiary|Law, accounting, consulting and HR|Hukum, akuntansi, konsultan, dan HR|professional services|crm,website,automation|office=company||M69,M70,N78
+law|professional|tertiary|Law firms|Kantor hukum|lawyer,notary,advokat,notaris|crm,website|office=lawyer,office=notary|R|M6910
+accounting|professional|tertiary|Accounting|Akuntansi|tax,pajak|automation,website|office=accountant,office=tax_advisor|R|M6920
+hr|professional|tertiary|Recruitment and HR|Rekrutmen dan HR|staffing|website,automation,crm|office=employment_agency||N78
+utilities|tertiary|tertiary|Telecoms, utilities and infrastructure|Telekomunikasi, utilitas, dan infrastruktur|infrastructure|dashboard,website|office=telecommunication|R|J61,D35
+telecom|utilities|tertiary|Telecommunications|Telekomunikasi|isp,internet provider|dashboard,crm|office=telecommunication|R|J61
+household|tertiary|tertiary|Household, care and repair services|Jasa rumah tangga, perawatan, dan reparasi|home services|booking,website,crm|||S95,S96
+beauty|household|tertiary|Personal care|Perawatan diri|salon,barber,spa|booking,website|shop=hairdresser,shop=beauty||S9602
+repair|household|tertiary|Repairs|Reparasi|service center|booking,crm|craft=electronics_repair,shop=repair||S95
+cleaning|household|tertiary|Cleaning|Kebersihan|laundry|booking,website|shop=laundry,shop=dry_cleaning||S9601
+leisure|tertiary|tertiary|Sports, entertainment, community and culture|Olahraga, hiburan, komunitas, dan budaya|leisure|booking,website,crm|leisure=sports_centre||R
+entertainment|leisure|tertiary|Entertainment|Hiburan|cinema,theatre|booking,website|amenity=cinema,amenity=theatre||R90
+culture|leisure|tertiary|Culture and heritage|Budaya|museum,gallery|website,multilingual,booking|tourism=museum,tourism=gallery||R91
+sports_club|leisure|tertiary|Sports clubs|Klub olahraga|club|booking,crm|club=sport||R9312
+trade|tertiary|tertiary|International trade|Perdagangan internasional|import export|multilingual,catalog,crm|shop=wholesale||G46
+importer|trade|tertiary|Importers|Importir|import|catalog,inventory|||G46
+exporter|trade|tertiary|Exporters|Eksportir|export|multilingual,catalog|||G46
+digital|quaternary|quaternary|Technology and digital|Teknologi dan digital|tech|partner,qa,maintenance|office=it||J62
+saas|digital|quaternary|SaaS|SaaS|software company|qa,partner,automation|office=it||J5820
+agency|digital|quaternary|Digital agencies|Agensi digital|creative agency,web agency|partner,qa,maintenance|office=advertising_agency||M7310
+game_studio|digital|quaternary|Game studios|Studio game|game developer|qa,partner|||J5820
+cybersecurity|digital|quaternary|Cybersecurity|Keamanan siber|infosec|partner,website|||J6202
+media|digital|quaternary|Creators and media|Kreator dan media|publisher,content creator|website,maintenance|office=newspaper||J58,J59
+ai|digital|quaternary|Artificial intelligence|Kecerdasan buatan|machine learning|partner,qa|||J6201
+creative|quaternary|quaternary|Creative industry and events|Industri kreatif dan acara|creative|catalog,website,booking|||M74,N82
+design|creative|quaternary|Design|Desain|graphic design,interior|website,catalog|office=graphic_design,shop=interior_decoration||M7410
+video|creative|quaternary|Video production|Produksi video|film,photography|website,booking|craft=photographer||J5911
+event_organizer|creative|quaternary|Event organisers|Event organizer|wedding organizer,eo|booking,website|shop=party,office=event_management||N8230
+printing|creative|secondary|Printing|Percetakan|print shop|catalog,ordering|craft=printer,shop=copyshop||C18
+fashion|creative|secondary|Fashion|Fashion|clothing brand,busana|catalog,ordering|shop=fashion,shop=clothes||C14
+research|quaternary|quaternary|Research, laboratories and analytics|Riset, laboratorium, dan analitik|r&d|dashboard,automation|office=research||M72
+laboratory|research|quaternary|Laboratories|Laboratorium|lab|dashboard,automation|healthcare=laboratory|R|M71
+analytics|research|quaternary|Data analytics|Analitik data|business intelligence|dashboard,partner|||J6311
+strategy|research|quaternary|Strategy consulting|Konsultasi strategis|management consulting|website,crm|office=consulting||M7020
+public|quinary|quinary|Government, NGOs and associations|Pemerintah, NGO, yayasan, dan asosiasi|public sector|website,dashboard,procurement|||O84,S94
+government|public|quinary|Government|Pemerintah|public agency,dinas|procurement,dashboard|office=government|P|O84
+policy_institute|public|quinary|Policy research|Riset kebijakan|think tank|dashboard,website|||M72
+ngo|public|quinary|NGOs|NGO|nonprofit,lsm,nirlaba|website,dashboard|office=ngo||S94
+foundation|public|quinary|Foundations and philanthropy|Yayasan dan filantropi|charity|website,dashboard|office=foundation,office=charity||S94
+association|public|quinary|Associations|Asosiasi|chamber of commerce,koperasi,cooperative|website,crm|office=association,office=cooperative||S94
+international_body|public|quinary|International bodies|Badan internasional|intergovernmental|procurement,multilingual|office=diplomatic|P|U99

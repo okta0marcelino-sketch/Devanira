@@ -1,0 +1,27 @@
+{
+ "items": [
+  {
+   "direction": "in",
+   "company_id": "11213eb4-8d76-40f6-831e-2dea42eb7d36",
+   "draft_id": "c11b8a28-0598-46ea-9b8f-4c77080b8714",
+   "email_account_id": "a59df71b-7996-4183-b660-984d487fc76a",
+   "delivery": "sandbox",
+   "state": "RECEIVED",
+   "not_before": null,
+   "provider_id": null,
+   "address": "info@rimba-hotel.example",
+   "subject": "Re",
+   "body": "What does it cost? Please send your price list.",
+   "category": "pricing",
+   "suggestion": "Thank you for your reply. The price depends on the scope, so I would like to understand it first: what would you like to improve first? After that I can send you an approved proposal.",
+   "handled_at": null,
+   "sent_at": null,
+   "error": null,
+   "id": "74124793-7a60-454c-becc-2cb69604ed39",
+   "created_at": "2026-12-23T05:54:37.300791+00:00",
+   "company": "Rimba Boutique Hotel (demo)",
+   "demo": true
+  }
+ ],
+ "next_cursor": null
+}

@@ -1,0 +1,48 @@
+ID|Indonesia|Asia/Jakarta|id|IDR
+SG|Singapore|Asia/Singapore|en|SGD
+MY|Malaysia|Asia/Kuala_Lumpur|en|MYR
+AU|Australia|Australia/Sydney|en|AUD
+NZ|New Zealand|Pacific/Auckland|en|NZD
+JP|Japan|Asia/Tokyo|en|JPY
+KR|South Korea|Asia/Seoul|en|KRW
+IN|India|Asia/Kolkata|en|INR
+PH|Philippines|Asia/Manila|en|PHP
+TH|Thailand|Asia/Bangkok|en|THB
+VN|Vietnam|Asia/Ho_Chi_Minh|en|VND
+CN|China|Asia/Shanghai|en|CNY
+HK|Hong Kong|Asia/Hong_Kong|en|HKD
+TW|Taiwan|Asia/Taipei|en|TWD
+AE|United Arab Emirates|Asia/Dubai|en|AED
+SA|Saudi Arabia|Asia/Riyadh|en|SAR
+QA|Qatar|Asia/Qatar|en|QAR
+TR|Türkiye|Europe/Istanbul|en|TRY
+EG|Egypt|Africa/Cairo|en|EGP
+ZA|South Africa|Africa/Johannesburg|en|ZAR
+NG|Nigeria|Africa/Lagos|en|NGN
+KE|Kenya|Africa/Nairobi|en|KES
+MA|Morocco|Africa/Casablanca|en|MAD
+GB|United Kingdom|Europe/London|en|GBP
+IE|Ireland|Europe/Dublin|en|EUR
+FR|France|Europe/Paris|en|EUR
+DE|Germany|Europe/Berlin|en|EUR
+NL|Netherlands|Europe/Amsterdam|en|EUR
+BE|Belgium|Europe/Brussels|en|EUR
+ES|Spain|Europe/Madrid|en|EUR
+PT|Portugal|Europe/Lisbon|en|EUR
+IT|Italy|Europe/Rome|en|EUR
+CH|Switzerland|Europe/Zurich|en|CHF
+AT|Austria|Europe/Vienna|en|EUR
+SE|Sweden|Europe/Stockholm|en|SEK
+NO|Norway|Europe/Oslo|en|NOK
+DK|Denmark|Europe/Copenhagen|en|DKK
+FI|Finland|Europe/Helsinki|en|EUR
+PL|Poland|Europe/Warsaw|en|PLN
+CZ|Czechia|Europe/Prague|en|CZK
+US|United States|America/New_York|en|USD
+CA|Canada|America/Toronto|en|CAD
+MX|Mexico|America/Mexico_City|en|MXN
+BR|Brazil|America/Sao_Paulo|en|BRL
+AR|Argentina|America/Argentina/Buenos_Aires|en|ARS
+CL|Chile|America/Santiago|en|CLP
+CO|Colombia|America/Bogota|en|COP
+PE|Peru|America/Lima|en|PEN

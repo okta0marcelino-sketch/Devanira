@@ -1,37 +1,38 @@
-# Devanira
+# Prospectra
 
-Private evaluation workspace for bounded local tasks. Start with the [deployment guide](docs/DEPLOYMENT.md) (step by step in Indonesian: [PANDUAN-DEPLOY.md](docs/PANDUAN-DEPLOY.md), or from a phone with one command: [PANDUAN-HP.md](docs/PANDUAN-HP.md)), [test report](docs/TEST-REPORT.md), [security boundaries](docs/SECURITY.md) and [cost guard](docs/COST-REPORT.md). The public beta and paid model gateway are disabled.
+Prospectra finds companies a business could serve, shows the evidence, writes a
+draft, and sends it only after rules and a person allow it. Lestari Informatika
+Indonesia is the first workspace; any business can have its own.
 
-The Next.js app and worker require Node.js 24, npm and PostgreSQL. Video requires FFmpeg with libflite, libx264, AAC and ffprobe. After setup choose **Plan a checklist**, edit the items and submit. Open the completed task to download the file. Under **Automations**, schedule a recurring **Daily brief** so Devanira checks in with you.
+| Folder | What it is |
+| --- | --- |
+| `backend/` | API, agents, policy engine and workers: FastAPI, SQLAlchemy, Celery, PostgreSQL, Redis |
+| `web/` | Responsive web application and PWA: Next.js, TypeScript, Tailwind |
+| `native/` | Shared Kotlin code, Android (phones, tablets, foldables), Wear OS, and SwiftUI sources for iPhone, iPad and Apple Watch |
+| `ops/` | Install, update with rollback, backup, restore, removal |
+| `docs/` | Requirements, design and operation. Server guides are in Indonesian |
 
-- [Requirements and implementation status](docs/PRD.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Interaction design](docs/UX-SPEC.md)
-- [API](docs/API-SPEC.md)
-- [Host and repository audit](docs/AUDIT.md)
-- [Comparison with Dots and Muse](docs/COMPETITIVE.md)
-- [Fox Trail weekly recap](docs/VIRAL.md)
-- [Status of the 250 audit recommendations](docs/TRACEABILITY.md), [backlog](docs/BACKLOG.md) and [roadmap](docs/ROADMAP.md)
-- [Business requirements](docs/BRD.md), [functional specification](docs/FSD.md), [database](docs/DATABASE.md), [agent architecture](docs/AGENT-ARCHITECTURE.md)
-- [Brand](docs/BRAND-GUIDELINES.md), [QA plan](docs/QA-PLAN.md), [disaster recovery](docs/DISASTER-RECOVERY.md)
-- [User guide in Indonesian](docs/PANDUAN-PENGGUNA.md) and [developer guide](docs/DEVELOPER-GUIDE.md)
-- [Changelog](CHANGELOG.md) and [30 feedback items](docs/MASUKAN-30.md)
-- [100 simulated customers](docs/MASUKAN-100.md)
+**Real email is off.** A new installation can only use the sandbox, which reaches
+nobody. [docs/COMPLIANCE.md](docs/COMPLIANCE.md) lists what must be true first.
 
-Before a release, run `npm run release:check`. It must print GO.
+[docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) says what is done, how it was tested,
+and what is not done.
 
-The mobile directory contains the Flutter client. The watch directory contains SwiftUI companion source. Android Capture is a separate offline, SDK-only checklist app built with scripts/build-capture.sh.
+## Run it on a developer machine
 
-Android Lite adds private HTTPS task access to the offline checklist utility. See the [mobile setup instructions](docs/DEPLOYMENT.md#mobile). The Flutter client needs a private deployment for task execution.
-
-## Restoring the Git handoff
-
-The Git bundle contains the feature branch and its commit history. From a directory containing Devanira.bundle, use the commands below. The last command requires write access to the specified repository. Check the remote before pushing. Preserve other branches and avoid force pushes.
+PostgreSQL 16 and Redis must be available.
 
 ```sh
-git clone --branch feature/devanira Devanira.bundle devanira
-cd devanira
-git remote set-url origin https://github.com/okta0marcelino-sketch/Devanira.git
-git remote -v
-git push -u origin feature/devanira
+cd backend && uv sync && uv run pytest          # tests make their own database
+cd ../web && npm ci && npm test && API_URL=http://127.0.0.1:8100 npm run build
+bash tests/stack.sh                              # whole product on 127.0.0.1:3100
+npm run e2e                                      # in a second terminal
+cd ../native && ./gradlew test lintDebug         # needs the Android SDK
 ```
+
+`TEST_PGHOST` and `TEST_PGUSER` choose another PostgreSQL for the tests.
+
+## Install on a server
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). It also explains how to remove the
+earlier Devanira application.

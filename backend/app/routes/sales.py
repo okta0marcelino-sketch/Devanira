@@ -40,8 +40,8 @@ def overview(x: Ctx = need("read")):
 
 
 @router.get("/reports/funnel")
-def funnel(x: Ctx = need("read"), days: Literal[7, 30, 90] = 30):
-    return reports.funnel(x.db, days)
+def funnel(x: Ctx = need("read"), days: Literal["7", "30", "90"] = "30"):
+    return reports.funnel(x.db, int(days))
 
 
 @router.get("/reports/daily")

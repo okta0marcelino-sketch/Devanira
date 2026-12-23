@@ -450,6 +450,11 @@ def copywriting(job):
         campaign = db.get(Campaign, UUID(job["input"]["campaign"]))
         if not campaign or campaign.status in ("paused", "done"):
             raise Cancelled("campaign_paused")
+        ind = industry_of(db, c)
+        if ind and ind.public_body:
+            # Email is never the channel here, so there is nothing to review.
+            move(db, c, "POLICY_BLOCKED")
+            return {"draft": None, "stop": True, "reason": "official_channel"}
         d = write_draft(db, c, campaign)
         if not d:
             move(db, c, "NEEDS_REVIEW")

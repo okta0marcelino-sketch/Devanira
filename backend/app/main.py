@@ -50,7 +50,7 @@ def on_problem(request: Request, e: Problem):
 def on_invalid(request: Request, e: RequestValidationError):
     # Names the field but does not repeat the value, which may be a password.
     fields = [{"field": ".".join(str(p) for p in x["loc"][1:]), "message": x["msg"]} for x in e.errors()]
-    return problem(request, 422, "invalid", "Check the highlighted fields.", {"fields": fields})
+    return problem(request, 422, "invalid", "Some values are missing or not valid.", {"fields": fields})
 
 
 @app.exception_handler(HTTPException)

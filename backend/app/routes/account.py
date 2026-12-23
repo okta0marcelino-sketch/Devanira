@@ -54,7 +54,7 @@ class Register(Body):
     email: EmailStr
     password: str = Password
     name: Text
-    locale: str = Field("en", pattern="^(en|id|ar)$")
+    locale: str = Field("en", pattern="^(en|id)$")
 
 
 @router.post("/auth/register", status_code=202)
@@ -172,7 +172,7 @@ def me(c: Caller = Depends(caller)):
 
 class Me(Body):
     name: Text | None = None
-    locale: str | None = Field(None, pattern="^(en|id|ar)$")
+    locale: str | None = Field(None, pattern="^(en|id)$")
 
 
 @router.patch("/me")

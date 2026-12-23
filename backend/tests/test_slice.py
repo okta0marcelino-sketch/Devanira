@@ -39,11 +39,16 @@ def test_from_registration_to_won(person):
     steps = {s["step"]: s["count"] for s in p.get("/reports/funnel")["steps"]}
     assert steps["discovered"] == 6 and steps["sent"] == 1 and steps["reply"] == 1 and steps["won"] == 1
     assert p.get("/reports/funnel")["live_sent"] == 0
+    assert [p.get(f"/reports/funnel?days={d}")["days"] for d in (7, 30, 90)] == [7, 30, 90]
 
 
 def test_public_body_and_missing_contact_are_not_mailed(ready):
     gov = ready.lead("Public Works")
     assert gov["public_body"] and gov["stage"] == "POLICY_BLOCKED"
+    # The agent writes nothing. A person who insists is stopped by the policy.
+    assert gov["drafts"] == []
+    campaign = ready.get("/campaigns")["items"][0]["id"]
+    ready.post("/drafts", {"company_id": gov["id"], "campaign_id": campaign}, 201)
     d = ready.draft("Public Works")
     r = ready.post(f"/drafts/{d['id']}/approve", {"version": d["version"]}, 422)
     assert r["error"]["details"]["reason"] == "official_channel"

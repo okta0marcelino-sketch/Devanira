@@ -6,11 +6,15 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
 import httpx
+from sqlalchemy import select, text
 
 from .config import settings
+from .db import now, system_tx
 from .errors import Problem
-from .models import AgentConfig, Industry
+from .governance import flag, set_flag
+from .models import AgentConfig, Country, Industry
 from .research import normal_domain
+from .security import seal, unseal
 
 
 @dataclass
@@ -76,9 +80,96 @@ def turn(items: list, count: int, day: date | None = None) -> list:
     return (items + items)[start:start + count]
 
 
+# Searches cost money after the provider's free credit, so there is always a limit.
+SEARCHES = 900
+
+
+def brave_key() -> str:
+    """The server's environment, or what the platform owner saved on the Platform page."""
+    if settings().search_brave_key:
+        return settings().search_brave_key
+    with system_tx() as db:
+        v = flag(db, "brave")
+    try:
+        return unseal(v["key"], "brave") if v.get("key") else ""
+    except ValueError:
+        return ""
+
+
+def brave_state(db) -> dict:
+    """What the owner may see. Never the key, only its last characters."""
+    v, used, key = flag(db, "brave"), flag(db, "brave_used"), settings().search_brave_key
+    return {"on_server": bool(key), "ends": key[-4:] if key else v.get("ends"), "limit": v.get("limit", SEARCHES),
+            "used": used.get("n", 0) if used.get("month") == f"{now():%Y-%m}" else 0}
+
+
+def brave_save(db, key: str, limit: int, remove: bool) -> None:
+    if key and settings().search_brave_key:
+        raise Problem(409, "set_on_server", "The key is set in the server's settings file, so it cannot be changed here.")
+    v = dict(flag(db, "brave")) | {"limit": limit}
+    if key:
+        v |= {"key": seal(key, "brave"), "ends": key[-4:]}
+    elif remove:
+        v = {"limit": limit}
+    set_flag(db, "brave", v)
+
+
+def _count() -> None:
+    """Takes one search from this month's limit before it is made."""
+    with system_tx() as db:
+        db.execute(text("select pg_advisory_xact_lock(hashtext('brave_used'))"))
+        s = brave_state(db)
+        if s["used"] >= s["limit"]:
+            raise Problem(409, "search_limit", "This month's search limit is used up.")
+        set_flag(db, "brave_used", {"month": f"{now():%Y-%m}", "n": s["used"] + 1})
+
+
+def brave_search(http: httpx.Client, key: str, q: str, country: str, count: int = 20) -> list[dict]:
+    def get(q: str, country: str) -> httpx.Response:
+        _count()
+        try:
+            return http.get("https://api.search.brave.com/res/v1/web/search",
+                            params={"q": q[:380], "country": country, "count": count},
+                            headers={"X-Subscription-Token": key, "Accept": "application/json"})
+        except httpx.HTTPError as e:
+            raise Problem(502, "source_failed", "The search provider did not answer.") from e
+
+    r = get(q, country)
+    refused = r.status_code in (401, 403) or "TOKEN_INVALID" in r.text
+    if r.status_code == 422 and not refused:
+        # Brave does not know every country. Search everywhere and name the country instead.
+        with system_tx() as db:
+            name = db.scalar(select(Country.name).where(Country.code == country)) or ""
+        r = get(f"{q[:300]} {name}".strip(), "ALL")
+    if refused:
+        raise Problem(409, "key_refused", "Brave refused the key.")
+    if r.status_code != 200:
+        raise Problem(502, "source_failed", f"The search provider answered {r.status_code}.")
+    try:
+        return [h for h in (r.json().get("web") or {}).get("results") or [] if isinstance(h, dict)]
+    except (ValueError, AttributeError) as e:
+        raise Problem(502, "source_failed", "The search provider did not answer.") from e
+
+
+def brave_trial(client: httpx.Client | None = None) -> dict:
+    """One real search, so the owner sees that the key works."""
+    key = brave_key()
+    if not key:
+        return {"ok": False, "reason": "off"}
+    http = client or httpx.Client(timeout=15)
+    try:
+        hits = brave_search(http, key, "hotel Yogyakarta", "ID", 5)
+        return {"ok": bool(hits), "reason": "" if hits else "empty", "found": [str(h.get("title") or "")[:120] for h in hits[:3]]}
+    except Problem as e:
+        return {"ok": False, "reason": e.code, "message": e.message}
+    finally:
+        if client is None:
+            http.close()
+
+
 def brave(agent: AgentConfig, industries: list[Industry], client: httpx.Client | None = None) -> list[Candidate]:
     """Brave Search API. Needs the platform's own key and follows its terms."""
-    key = settings().search_brave_key
+    key = brave_key()
     if not key:
         raise Problem(409, "source_unavailable", "No search provider is configured on this server.")
     http = client or httpx.Client(timeout=15)
@@ -91,14 +182,13 @@ def brave(agent: AgentConfig, industries: list[Industry], client: httpx.Client |
                 q = " ".join([name, *agent.keywords[:4]]).strip()
                 if not q:
                     continue
-                r = http.get(
-                    "https://api.search.brave.com/res/v1/web/search",
-                    params={"q": q[:380], "country": country, "count": 20},
-                    headers={"X-Subscription-Token": key, "Accept": "application/json"},
-                )
-                if r.status_code != 200:
-                    raise Problem(502, "source_failed", f"The search provider answered {r.status_code}.")
-                for hit in (r.json().get("web") or {}).get("results") or []:
+                try:
+                    hits = brave_search(http, key, q, country)
+                except Problem:
+                    if out:
+                        return out  # what was paid for is used
+                    raise
+                for hit in hits:
                     domain = normal_domain(hit.get("url"))
                     if domain and not re.search(
                         r"(^|\.)(facebook|instagram|linkedin|youtube|tiktok|x|twitter|wikipedia|tokopedia|shopee|"
@@ -154,4 +244,4 @@ SOURCES = {"demo": demo, "brave": brave, "openstreetmap": openstreetmap}
 
 def available() -> dict[str, bool]:
     s = settings()
-    return {"demo": True, "brave": bool(s.search_brave_key), "openstreetmap": bool(s.overpass_url)}
+    return {"demo": True, "brave": bool(brave_key()), "openstreetmap": bool(s.overpass_url)}

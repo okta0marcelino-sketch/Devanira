@@ -257,16 +257,29 @@ await step("the platform owner connects AI and tests it", async () => {
   execFileSync("psql", ["-qh", process.env.TEST_PGHOST ?? "/home/pg", "-U", process.env.TEST_PGUSER ?? "root", "-d", "prospectra_e2e", "-c", `update users set is_admin = true where email = '${email}'`]);
   await page.goto("/admin");
   await field("Kilatin key").fill("sk-kilat-wrong");
-  await button("Save").click();
+  await button("Save").first().click();
   await button("Test the connection").click();
   await see(/Kilatin refused the key/);
   await field("Kilatin key").fill("sk-kilat-good");
-  await button("Save").click();
+  await button("Save").first().click();
   await page.getByPlaceholder("•••• good").waitFor();
   await button("Test the connection").click();
   await see("AI works.");
   await see(/^Dear Rimba/);
   assert.ok(!(await page.content()).includes("sk-kilat-good"));
+});
+
+await step("the platform owner saves, tests and removes a search key", async () => {
+  // The real Brave is never reached with a real key, so the test must fail in words.
+  await field("Brave key").fill("not-a-real-key-4321");
+  await field("Searches per month, at most").fill("50");
+  await button("Save").nth(1).click();
+  await page.getByPlaceholder("•••• 4321").waitFor();
+  await button("Test the search").click();
+  await see("The test did not succeed.");
+  await see(/^1 used this month/);
+  await button("Remove the key").click();
+  await page.getByPlaceholder("•••• 4321").waitFor({ state: "detached" });
 });
 
 const first = async (path, link) => { await page.goto(path); const a = page.locator(link).first(); await a.waitFor(); return a.getAttribute("href"); };

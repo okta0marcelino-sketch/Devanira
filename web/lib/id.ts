@@ -1,5 +1,6 @@
 // Indonesian, by its English sentence. tests/words.test.mjs checks that nothing is missing.
 export const id: Record<string, string> = {
+  "Only lists and articles came back, which agents skip.": "Yang muncul hanya daftar dan artikel, dan itu dilewati agen.",
   "Company search (Brave)": "Pencarian perusahaan (Brave)",
   "The key is set in the server's settings file, so it cannot be changed here.": "Kunci diatur di berkas pengaturan server, jadi tidak bisa diubah di sini.",
   "Brave refused the key. Copy it again from the Brave dashboard.": "Brave menolak kuncinya. Salin lagi dari dasbor Brave.",

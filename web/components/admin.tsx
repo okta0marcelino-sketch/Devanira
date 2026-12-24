@@ -84,7 +84,7 @@ function SearchPart() {
           {data.ends && <Button busy={busy} onClick={() => run(async () => { setTrial(null); setTrial(await api<Found>("/admin/brave/test", { body: {} })); await reload(); })}>{t("Test the search")}</Button>}
           {data.ends && !data.on_server && <Button kind="plain" onClick={() => put({ limit: data.limit, remove: true })}>{t("Remove the key")}</Button>}
         </div>
-        {trial && <div role="status"><Note tone={trial.ok ? "neutral" : "bad"} title={trial.ok ? t("Search works.") : t("The test did not succeed.")}>{trial.ok ? trial.found?.join(" · ") : t(why[trial.reason] ?? trial.message ?? "")}</Note></div>}
+        {trial && <div role="status"><Note tone={trial.ok ? "neutral" : "bad"} title={trial.ok ? t("Search works.") : t("The test did not succeed.")}>{trial.ok ? (trial.found?.length ? trial.found.join(" · ") : t("Only lists and articles came back, which agents skip.")) : t(why[trial.reason] ?? trial.message ?? "")}</Note></div>}
       </form>
     </Section>
   );

@@ -4,6 +4,7 @@ candidate keeps the address of the page that shows it."""
 import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from urllib.parse import urlsplit
 
 import httpx
 from sqlalchemy import select, text
@@ -158,13 +159,45 @@ def brave_trial(client: httpx.Client | None = None) -> dict:
         return {"ok": False, "reason": "off"}
     http = client or httpx.Client(timeout=15)
     try:
-        hits = brave_search(http, key, "hotel Yogyakarta", "ID", 5)
-        return {"ok": bool(hits), "reason": "" if hits else "empty", "found": [str(h.get("title") or "")[:120] for h in hits[:3]]}
+        hits = brave_search(http, key, "hotel Yogyakarta" + OFFICIAL["id"], "ID")
+        found = [company_name(str(h.get("title") or "")) for h in hits
+                 if (d := normal_domain(h.get("url"))) and a_company(str(h.get("title") or ""), d, h["url"])]
+        return {"ok": bool(hits), "reason": "" if hits else "empty", "found": found[:5]}
     except Problem as e:
         return {"ok": False, "reason": e.code, "message": e.message}
     finally:
         if client is None:
             http.close()
+
+
+OFFICIAL = {"en": " official website", "id": " situs resmi"}
+# Sites that list companies, sell for them or write about them.
+NOT_COMPANIES = re.compile(
+    r"(^|\.)(facebook|instagram|linkedin|youtube|tiktok|x|twitter|threads|pinterest|wikipedia|wikivoyage|reddit|quora|medium|"
+    r"blogspot|wordpress|google|bing|yelp|foursquare|yellowpages|crunchbase|glassdoor|indeed|jobstreet|"
+    r"tokopedia|shopee|lazada|bukalapak|blibli|amazon|ebay|alibaba|gofood|grab|olx|"
+    r"tripadvisor|booking|agoda|traveloka|tiket|pegipegi|trivago|expedia|hotels|airbnb|kayak|trip|skyscanner|momondo|"
+    r"hotelscombined|priceline|orbitz|hostelworld|oyorooms|reddoorz|klook|nusatrip|mister-aladin|"
+    r"detik|kompas|tribunnews|liputan6|idntimes|kumparan|tempo|suara|okezone|sindonews|cnnindonesia|cnbcindonesia)\.[a-z.]+$"
+)
+A_LIST = re.compile(
+    r"^\W*(the\s+)?(top\s+)?\d+\+?\s|\b(terbaik|termurah|rekomendasi|daftar|diskon hingga|top \d+|\d+ best|best .+ in|"
+    r"cheap|list of|directory|direktori|near me|terdekat|compare|bandingkan|lowongan|reviews?|ulasan)\b", re.I)
+
+
+def a_company(title: str, domain: str, url: str) -> bool:
+    """Leaves out lists, shops for others and articles. A miss costs less than a
+    wrong company, because each one uses the month's research quota."""
+    if NOT_COMPANIES.search(domain) or re.search(r"/(blog|news|berita|artikel|articles?|tag|category|kategori|search)(/|$)", urlsplit(url).path):
+        return False
+    return not A_LIST.search(title)
+
+
+def company_name(title: str) -> str:
+    """The part of a page title that names the company, without page words."""
+    parts = [p.strip() for p in re.split(r"\s+[|–—·-]\s+|\s*\|\s*", title) if p.strip()]
+    page = re.compile(r"^(home|homepage|beranda|welcome|selamat datang|official (web)?site|situs resmi|website resmi|about( us)?|tentang( kami)?|contact( us)?|kontak|rooms?|kamar)$", re.I)
+    return next((p for p in parts if not page.match(p)), title)[:120]
 
 
 def brave(agent: AgentConfig, industries: list[Industry], client: httpx.Client | None = None) -> list[Candidate]:
@@ -174,6 +207,7 @@ def brave(agent: AgentConfig, industries: list[Industry], client: httpx.Client |
         raise Problem(409, "source_unavailable", "No search provider is configured on this server.")
     http = client or httpx.Client(timeout=15)
     out: list[Candidate] = []
+    seen: set[str] = set()
     try:
         industries = turn(industries, 4)
         names = [i.names.get(agent.language) or i.names["en"] for i in industries] or [""]
@@ -182,6 +216,7 @@ def brave(agent: AgentConfig, industries: list[Industry], client: httpx.Client |
                 q = " ".join([name, *agent.keywords[:4]]).strip()
                 if not q:
                     continue
+                q += OFFICIAL.get(agent.language, OFFICIAL["en"])
                 try:
                     hits = brave_search(http, key, q, country)
                 except Problem:
@@ -190,15 +225,16 @@ def brave(agent: AgentConfig, industries: list[Industry], client: httpx.Client |
                     raise
                 for hit in hits:
                     domain = normal_domain(hit.get("url"))
-                    if domain and not re.search(
-                        r"(^|\.)(facebook|instagram|linkedin|youtube|tiktok|x|twitter|wikipedia|tokopedia|shopee|"
-                        r"tripadvisor|google|reddit|medium|blogspot|wordpress)\.", domain
-                    ):
-                        title = re.split(r"\s[|–—-]\s", str(hit.get("title") or domain))[0][:120]
-                        # The search country is where we looked, not proof of
-                        # where the company is, so it stays unverified.
-                        out.append(Candidate(title, domain, None, industries[i].code if industries else None,
-                                             hit["url"], str(hit.get("description") or "")[:300], "Brave Search API"))
+                    title = str(hit.get("title") or domain)
+                    if not domain or domain in seen or not a_company(title, domain, hit["url"]):
+                        continue
+                    seen.add(domain)
+                    # The search country is where we looked, not proof of
+                    # where the company is, so it stays unverified.
+                    out.append(Candidate(company_name(title), domain, None, industries[i].code if industries else None,
+                                         hit["url"], str(hit.get("description") or "")[:300], "Brave Search API"))
+        # A hit on a front page is most likely the company itself.
+        out.sort(key=lambda c: urlsplit(c.source_url).path not in ("", "/", "/id", "/id/", "/en", "/en/"))
         return out
     finally:
         if client is None:
